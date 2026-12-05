@@ -1,0 +1,19 @@
+{
+  "name": "tanklar-jangi",
+  "version": "1.0.0",
+  "description": "Tanklar Jangi - multiplayer 3D tank o'yini",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node test/sim.js"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "ws": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "private": true
+}

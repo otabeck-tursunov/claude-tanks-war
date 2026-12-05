@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tanklar Jangi</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/addons/" } }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="vignette"></div>
+  <div id="hurt"></div>
+
+  <div id="loading"><div class="spinner"></div><span id="loadText">Vodiy qurilmoqda…</span></div>
+
+  <div id="menu" class="screen hidden">
+    <header>
+      <h1>TANKLAR <em>JANGI</em></h1>
+      <p>Eski Vodiy · jamoaviy onlayn jang</p>
+    </header>
+    <form id="joinForm" class="panel">
+      <label for="name">Chaqiruv ismingiz</label>
+      <input id="name" maxlength="16" placeholder="Tankchi" autocomplete="off">
+      <div class="classes" id="classCards"></div>
+      <div class="row">
+        <label for="quality">Grafika sifati</label>
+        <select id="quality">
+          <option value="low">Past</option>
+          <option value="medium">O'rta</option>
+          <option value="high" selected>Yuqori</option>
+        </select>
+      </div>
+      <button type="submit" class="big">JANGGA KIRISH</button>
+      <div id="menuError"></div>
+    </form>
+    <div class="help panel">
+      <span><b>W A S D</b> harakat</span><span><b>Sichqoncha</b> nishon</span><span><b>Chap tugma</b> o't ochish</span>
+      <span><b>O'ng tugma</b> mo'ljal (zoom)</span><span><b>Shift</b> nitro</span><span><b>Space</b> tormoz</span>
+      <span><b>1 / 2</b> snaryad turi</span><span><b>E</b> tutun pardasi</span><span><b>R</b> ta'mirlash</span>
+      <span><b>F</b> aviazarba</span><span><b>Tab</b> jadval</span><span><b>Enter</b> chat</span>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div id="top">
+      <div class="team t0"><span>QIZIL</span><b id="score0">0</b><i><u id="bar0"></u></i></div>
+      <div class="mid">
+        <b id="timer">10:00</b>
+        <div id="capBar"><u id="capFill"></u></div>
+        <small id="capText">Markaz bo'sh</small>
+      </div>
+      <div class="team t1"><span>KO'K</span><b id="score1">0</b><i><u id="bar1"></u></i></div>
+    </div>
+
+    <div id="labels"></div>
+    <svg id="cross" viewBox="-60 -60 120 120">
+      <circle r="1.6" class="dot"/>
+      <path d="M-22 0H-9M9 0H22M0 9V22M0-22V-9"/>
+      <circle r="31" class="track"/>
+      <circle id="reloadRing" r="31" transform="rotate(-90)"/>
+    </svg>
+    <div id="gunMark"></div>
+    <div id="reloadText"></div>
+    <div id="hitMarker">✕</div>
+    <div id="floats"></div>
+    <div id="dirs"></div>
+    <div id="scope"></div>
+
+    <div id="mapBox"><canvas id="minimap" width="240" height="240"></canvas></div>
+    <div id="feed"></div>
+    <div id="announce"></div>
+
+    <div id="bottom">
+      <div class="status">
+        <div class="who"><b id="clsName">—</b><span id="buffs"></span></div>
+        <div class="bar hp"><u id="hpFill"></u><span id="hpText"></span></div>
+        <div class="bar boost"><u id="boostFill"></u><span>NITRO</span></div>
+      </div>
+      <div class="slots">
+        <div class="slot" id="ammo-ap"><kbd>1</kbd><b>Zirhteshar</b></div>
+        <div class="slot" id="ammo-he"><kbd>2</kbd><b>Fugas</b></div>
+        <div class="gap"></div>
+        <div class="slot ab" id="ab-smoke"><kbd>E</kbd><b>Tutun</b><span></span><u></u></div>
+        <div class="slot ab" id="ab-repair"><kbd>R</kbd><b>Ta'mir</b><span></span><u></u></div>
+        <div class="slot ab" id="ab-strike"><kbd>F</kbd><b>Aviazarba</b><span></span><u></u></div>
+      </div>
+    </div>
+
+    <div id="net"></div>
+    <div id="chatBox"><div id="chatLog"></div><input id="chatInput" maxlength="100" placeholder="Xabar yozing va Enter bosing" class="hidden"></div>
+    <div id="lockHint">Nishonga olish uchun ekranga bosing</div>
+
+    <div id="death" class="hidden">
+      <h2 id="deathTitle">Tankingiz yo'q qilindi</h2>
+      <p id="deathBy"></p>
+      <b id="deathTime"></b>
+      <p>Keyingi tank: <span class="hintkeys">1 · 2 · 3 tugmalari</span></p>
+      <div id="deathClasses"></div>
+    </div>
+
+    <div id="board" class="hidden panel"><h2 id="boardTitle">Jang jadvali</h2><div id="boardBody"></div><p id="boardNote"></p></div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
