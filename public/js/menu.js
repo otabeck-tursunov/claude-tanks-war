@@ -4,7 +4,7 @@ import { CLASSES, CLASS_KEYS, lerp, clamp } from '/shared/constants.js';
 import { heightAt } from '/shared/map.js';
 import { buildTank } from './tankModel.js';
 import { makeCanvas, texture } from './textures.js';
-import { settings, setSetting, resetSettings, onSetting, QUALITIES } from './settings.js';
+import { settings, setSetting, resetSettings, onSetting, QUALITIES, isTouch } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const STAGE = { x: -128, z: 5 };
@@ -37,6 +37,11 @@ const STATS = [
   ['Zarba', (c) => c.damage / 640, (c) => `${c.damage}`],
   ["O'qlash", (c) => 2.2 / c.reload, (c) => `${c.reload.toFixed(1)} s`],
   ['Burilish', (c) => c.turn / 1.75, (c) => `${c.turn.toFixed(2)}`],
+];
+const TOUCH_KEYS = [
+  [['Chap barmoq'], 'harakat (joystick)'], [["O'ng barmoq"], 'nishonga olish'], [['Qisqa tegish'], "bitta o't"],
+  [["O'T"], "o't ochish (ushlab turing)"], [['ZOOM'], "mo'ljal"], [['NITRO'], 'tezlashish'],
+  [['Pastdagi tugmalar'], "snaryad, tutun, ta'mir, aviazarba"], [['☰'], 'jang jadvali'], [['❚❚'], 'pauza'],
 ];
 const KEYS = [
   [['W', 'A', 'S', 'D'], 'harakat'], [['Sichqoncha'], 'nishon'], [['Chap tugma'], "o't ochish"],
@@ -131,7 +136,7 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
   audio = sound;
   const root = $('menu');
   let visible = false, busy = false, tab = 'play';
-  let tank = null, spawnT = 1, rot = -0.75, vel = 0, idle = 0, dragging = false, lastMove = 0;
+  let tank = null, spawnT = 1, rot = -0.75, vel = 0, idle = 0, dragging = false, lastMove = 0, lastX = 0;
   const par = { x: 0, y: 0, tx: 0, ty: 0 };
 
   // --- 3D sahna: aylanuvchi platforma ---
@@ -186,6 +191,7 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
     dragging = true;
     idle = 0;
     lastMove = e.timeStamp;
+    lastX = e.clientX;
     canvas.setPointerCapture?.(e.pointerId);
     root.classList.add('grab');
   });
@@ -193,7 +199,8 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
     par.tx = (e.clientX / innerWidth - 0.5) * 2;
     par.ty = (e.clientY / innerHeight - 0.5) * 2;
     if (!dragging) return;
-    const d = e.movementX * 0.009;
+    const d = (e.clientX - lastX) * 0.009;
+    lastX = e.clientX;
     rot += d;
     vel = clamp(d / Math.max(0.008, (e.timeStamp - lastMove) / 1000), -9, 9);
     lastMove = e.timeStamp;
@@ -258,7 +265,7 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
   }
 
   // --- boshqaruv va sozlamalar ---
-  $('keysBox').innerHTML = KEYS.map(([k, d]) => `<div>${k.map((x) => `<kbd>${x}</kbd>`).join('')}<span>${d}</span></div>`).join('');
+  $('keysBox').innerHTML = (isTouch ? TOUCH_KEYS : KEYS).map(([k, d]) => `<div>${k.map((x) => `<kbd>${x}</kbd>`).join('')}<span>${d}</span></div>`).join('');
   buildSettingsPanel($('settingsBox'));
 
   // --- kirish ---
@@ -363,8 +370,8 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
 
     par.x = lerp(par.x, par.tx, Math.min(1, dt * 2.5));
     par.y = lerp(par.y, par.ty, Math.min(1, dt * 2.5));
-    const narrow = innerWidth < 980;
-    const dist = (15 + CLASSES[settings.cls].l * 0.7) * (narrow ? 1.2 : 1);
+    const narrow = innerWidth < innerHeight * 1.15;
+    const dist = (15 + CLASSES[settings.cls].l * 0.7) * (narrow ? Math.min(2.4, 0.95 / (innerWidth / innerHeight)) : 1);
     const a = -1.75 + par.x * 0.09;
     camera.position.set(STAGE.x + Math.sin(a) * dist, y0 + 3.5 - par.y * 0.5, STAGE.z + Math.cos(a) * dist);
     camera.lookAt(STAGE.x, y0 + 1.7, STAGE.z);

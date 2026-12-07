@@ -2,7 +2,11 @@
 <html lang="uz">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1014">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Tanklar Jangi</title>
   <link rel="stylesheet" href="/style.css">
   <script type="importmap">
@@ -66,6 +70,8 @@
     <footer id="mFoot"><span><kbd>←</kbd><kbd>→</kbd> tankni almashtirish</span><span><kbd>Enter</kbd> jangga kirish</span><span>Tankni sichqoncha bilan aylantirish mumkin</span></footer>
   </div>
 
+  <div id="rotate"><div class="phone"></div><p>Telefonni yotiq holatga buring</p></div>
+
   <div id="pause" class="hidden">
     <div class="box panel brackets">
       <h2>Pauza</h2>
@@ -77,6 +83,17 @@
   </div>
 
   <div id="hud" class="hidden">
+    <div id="touch" class="hidden">
+      <div id="look"></div>
+      <div id="stickZone"></div>
+      <div id="stick"><i></i></div>
+      <button type="button" id="tFireL" class="tbtn fire sm">O'T</button>
+      <button type="button" id="tFire" class="tbtn fire">O'T</button>
+      <button type="button" id="tZoom" class="tbtn">ZOOM</button>
+      <button type="button" id="tNitro" class="tbtn">NITRO</button>
+      <button type="button" id="tBoard" class="tbtn top">☰</button>
+      <button type="button" id="tPause" class="tbtn top">❚❚</button>
+    </div>
     <div id="top">
       <div class="team t0"><span>QIZIL</span><b id="score0">0</b><i><u id="bar0"></u></i></div>
       <div class="mid">
@@ -130,7 +147,7 @@
       <h2 id="deathTitle">Tankingiz yo'q qilindi</h2>
       <p id="deathBy"></p>
       <b id="deathTime"></b>
-      <p>Keyingi tank: <span class="hintkeys">1 · 2 · 3 · 4 tugmalari</span></p>
+      <p class="nextHint">Keyingi tank: <span class="hintkeys">1 · 2 · 3 · 4 tugmalari</span></p>
       <div id="deathClasses"></div>
     </div>
 

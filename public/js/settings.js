@@ -3,8 +3,10 @@ import { CLASSES } from '/shared/constants.js';
 
 const KEY = 'tanklar-jangi:settings:v1';
 export const QUALITIES = ['low', 'medium', 'high'];
+// telefon va planshet: asosiy ko'rsatkich barmoq
+export const isTouch = location.search.includes('touch') || matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && !matchMedia('(pointer: fine)').matches);
 export const DEFAULTS = {
-  name: '', cls: 'warrior', team: 'auto', quality: 'high', volume: 0.8, sens: 1, shake: true, fps: true,
+  name: '', cls: 'warrior', team: 'auto', quality: isTouch ? 'low' : 'high', volume: 0.8, sens: 1, shake: true, fps: true,
 };
 
 const storage = {

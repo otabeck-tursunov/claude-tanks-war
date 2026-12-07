@@ -13,7 +13,8 @@ import { Effects } from './effects.js';
 import { Sound } from './audio.js';
 import { Hud } from './hud.js';
 import { createRenderer } from './renderer.js';
-import { settings, setSetting, onSetting } from './settings.js';
+import { settings, setSetting, onSetting, isTouch } from './settings.js';
+import { createTouch } from './touch.js';
 import { createMenu, buildSettingsPanel } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
@@ -71,10 +72,12 @@ const canvas = $('view');
 const chatInput = $('chatInput');
 const inGame = () => myId !== 0;
 const send = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
-const lock = () => { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* qo'llab-quvvatlanmaydi */ } };
+const lock = () => {
+  if (isTouch) return;
+  try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* qo'llab-quvvatlanmaydi */ } };
 
 canvas.addEventListener('mousedown', (e) => {
-  if (!inGame()) return;
+  if (!inGame() || isTouch) return;
   sound.start();
   if (document.pointerLockElement !== canvas) lock();
   if (e.button === 0) mouse.fire = true;
@@ -172,8 +175,19 @@ const menu = createMenu({
     sound.start();
     connect(name, cls, team);
     lock();
+    if (isTouch) immersive();
   },
 });
+
+// telefon: to'liq ekran, yotiq holat, ekran o'chmasligi
+function immersive() {
+  try {
+    Promise.resolve(document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }))
+      .then(() => screen.orientation?.lock?.('landscape'))
+      .catch(() => {});
+  } catch { /* qo'llab-quvvatlanmaydi */ }
+  try { navigator.wakeLock?.request('screen').catch(() => {}); } catch { /* qo'llab-quvvatlanmaydi */ }
+}
 
 // ---------------- pauza ----------------
 let paused = false;
@@ -186,12 +200,34 @@ function setPaused(on) {
     mouse.fire = mouse.zoom = false;
     buildSettingsPanel($('pauseSettings'));
   }
+  touch?.setVisible(!on);
 }
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) setPaused(false);
   else if (inGame() && me) setPaused(true);
 });
-$('resume').onclick = () => { setPaused(false); lock(); sound.play('ui'); };
+$('resume').onclick = () => { setPaused(false); lock(); sound.play('ui'); if (isTouch) immersive(); };
+
+// ---------------- sensorli boshqaruv ----------------
+const touch = isTouch ? createTouch({
+  keys, mouse, pause: () => setPaused(true),
+  look(dx, dy) {
+    if (!inGame() || paused) return;
+    const k = 0.0042 * settings.sens * (1 - zoomK * 0.7);
+    camYaw = wrapAngle(camYaw - dx * k);
+    camPitch = clamp(camPitch - dy * k, -0.75, 0.45);
+  },
+}) : null;
+if (isTouch) {
+  document.body.classList.add('touch');
+  $('death').querySelector('.hintkeys').textContent = 'tanlang';
+  const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { if (!inGame() || paused) return; e.preventDefault(); fn(); sound.play('ui'); });
+  tap('ammo-ap', () => send({ t: 'ammo', a: 'ap' }));
+  tap('ammo-he', () => send({ t: 'ammo', a: 'he' }));
+  tap('ab-smoke', () => send({ t: 'ability', k: 'smoke' }));
+  tap('ab-repair', () => send({ t: 'ability', k: 'repair' }));
+  tap('ab-strike', () => callStrike());
+}
 $('leave').onclick = () => location.reload();
 
 // ---------------- tarmoq ----------------
@@ -227,6 +263,8 @@ function welcome(m) {
   for (const id of m.destroyed) { world.destroyed.add(id); props.destroy(id, 1, 0, true); }
   menu.hide();
   hud.show();
+  document.body.classList.add('playing');
+  touch?.setVisible(true);
   mark('deathClasses', settings.cls);
 }
 
@@ -812,7 +850,7 @@ function frame() {
       if (v) v.camYaw = camYaw;
       const pw = spots.map(([x, z], i) => ({ x, z, type: lastSnap.pw[i] }));
       hud.drawMap(v, list, pw, lastSnap.cap[1], effects.strikes);
-      $('net').textContent = `${Math.round(fps)} FPS · ${ping} ms · M tovush`;
+      $('net').textContent = `${Math.round(fps)} FPS · ${ping} ms${isTouch ? "" : " · M tovush"}`;
       $('lockHint').classList.toggle('hidden', paused || !!document.pointerLockElement || !me.alive || lastSnap.state !== 'play');
       const dead = !me.alive && lastSnap.state === 'play';
       $('death').classList.toggle('hidden', !dead);
