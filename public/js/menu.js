@@ -1,7 +1,7 @@
 // Bosh menyu: yorliqlar, garaj, sozlamalar, server holati va 3D aylanuvchi platforma
 import * as THREE from 'three';
 import { CLASSES, CLASS_KEYS, lerp, clamp } from '/shared/constants.js';
-import { heightAt } from '/shared/map.js';
+import { heightAt, MAP_LIST } from '/shared/map.js';
 import { buildTank } from './tankModel.js';
 import { makeCanvas, texture } from './textures.js';
 import { settings, setSetting, resetSettings, onSetting, QUALITIES, isTouch } from './settings.js';
@@ -132,7 +132,7 @@ export function buildSettingsPanel(box) {
 }
 
 // ---------- menyu ----------
-export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
+export function createMenu({ scene, camera, effects, sound, onPlay, onFov, onMap }) {
   audio = sound;
   const root = $('menu');
   let visible = false, busy = false, tab = 'play';
@@ -140,7 +140,7 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
   const par = { x: 0, y: 0, tx: 0, ty: 0 };
 
   // --- 3D sahna: aylanuvchi platforma ---
-  const y0 = heightAt(STAGE.x, STAGE.z);
+  let y0 = heightAt(STAGE.x, STAGE.z);
   const stage = new THREE.Group();
   stage.position.set(STAGE.x, y0, STAGE.z);
   const R = 6.4;
@@ -225,6 +225,26 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
     buildShowTank(false);
   });
   $('teamBox').append(teamSeg);
+  // --- xarita tanlash ---
+  const nameOf = (id) => MAP_LIST.find((m) => m.id === id)?.name ?? '';
+  const paintMap = () => {
+    $('mapDesc').textContent = MAP_LIST.find((m) => m.id === settings.map)?.desc ?? '';
+    $('brandMap').textContent = nameOf(settings.map);
+  };
+  const mapSeg = seg(MAP_LIST.map((m) => [m.id, m.name, `m-${m.id}`]), settings.map, async (id) => {
+    if (id === settings.map) return;
+    setSetting('map', id);
+    $('mapDesc').textContent = 'Xarita yuklanmoqda…';
+    sound.play('ui');
+    await new Promise((r) => setTimeout(r, 40));
+    onMap(id);
+    y0 = heightAt(STAGE.x, STAGE.z);
+    stage.position.y = y0;
+    paintMap();
+    paintStatus();
+  });
+  $('mapPick').append(mapSeg);
+  paintMap();
   $('name').value = settings.name;
   $('name').oninput = (e) => setSetting('name', e.target.value.trim());
 
@@ -300,6 +320,21 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
   const pill = $('srv');
   const setPill = (kind, text) => { pill.className = `pill ${kind}`; pill.lastChild.textContent = text; };
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  let status = null;
+  function paintStatus() {
+    if (!status) return;
+    const s = status.maps?.[settings.map];
+    if (!s) return;
+    const left = s.state === 'end' ? `Yangi jang ${s.endIn} s dan so'ng` : `Jang davom etmoqda · ${mmss(s.left)}`;
+    $('match').innerHTML = `
+      <div class="mTitle">Hozirgi jang · ${nameOf(settings.map)}</div>
+      <div class="mScore"><b class="c0">${s.score[0]}</b><span>${left}</span><b class="c1">${s.score[1]}</b></div>
+      <div class="mInfo"><span>${s.players} / ${s.max} o'yinchi</span><span>${s.bots} bot</span></div>`;
+    [...mapSeg.children].forEach((b, i) => {
+      const n = status.maps[MAP_LIST[i].id]?.players ?? 0;
+      b.dataset.n = n ? `${n}` : '';
+    });
+  }
   async function poll() {
     if (!visible) return;
     const t0 = performance.now();
@@ -308,12 +343,9 @@ export function createMenu({ scene, camera, effects, sound, onPlay, onFov }) {
     const kill = setTimeout(() => abort.abort(), 20000);
     try {
       const s = await (await fetch('/api/status', { cache: 'no-store', signal: abort.signal })).json();
+      status = s;
       setPill('ok', `Onlayn · ${s.players} o'yinchi · ${Math.round(performance.now() - t0)} ms`);
-      const left = s.state === 'end' ? `Yangi jang ${s.endIn} s dan so'ng` : `Jang davom etmoqda · ${mmss(s.left)}`;
-      $('match').innerHTML = `
-        <div class="mTitle">Hozirgi jang</div>
-        <div class="mScore"><b class="c0">${s.score[0]}</b><span>${left}</span><b class="c1">${s.score[1]}</b></div>
-        <div class="mInfo"><span>${s.players} / ${s.max} o'yinchi</span><span>${s.bots} bot</span></div>`;
+      paintStatus();
     } catch {
       setPill('off', 'Serverga ulanib bo‘lmadi');
     } finally {

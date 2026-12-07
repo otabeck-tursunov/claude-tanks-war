@@ -1,12 +1,14 @@
 // Klient: tarmoq, bashorat, interpolatsiya, kamera va o'yin sikli
 import * as THREE from 'three';
-import { createWorld, heightAt, BASES } from '/shared/map.js';
+import { createWorld, useMap, heightAt, BASES, MAP_LIST } from '/shared/map.js';
 import {
   CLASSES, CLASS_KEYS, TEAMS, AMMO, POWERUPS, ABILITY, TICK, WATER_LEVEL,
   clamp, lerp, lerpAngle, wrapAngle,
 } from '/shared/constants.js';
 import { stepTank, raycast, stepShell, muzzlePoint, ballisticPitch, aimDir, PITCH_MIN, PITCH_MAX } from '/shared/physics.js';
-import { buildSky, setShadowQuality, followSun, buildTerrain, buildWater, buildGrass, buildMountains, timeUniform } from './environment.js';
+import { buildSky, applyStyle, STYLES, setShadowQuality, followSun, buildTerrain, buildWater, buildGrass, buildMountains, timeUniform } from './environment.js';
+import { buildDesertTerrain, desertSplat } from './desertEnv.js';
+import { buildDesertProps } from './desertProps.js';
 import { buildProps, buildPowerups } from './props.js';
 import { buildTank } from './tankModel.js';
 import { Effects } from './effects.js';
@@ -23,24 +25,59 @@ const nextFrame = () => new Promise((r) => setTimeout(r, 30));
 await nextFrame();
 
 // ---------------- sahna ----------------
-const world = createWorld();
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1400);
 const gfx = createRenderer($('view'), scene, camera);
-const { sky, sun } = buildSky(scene, gfx.renderer);
-buildTerrain(scene);
-buildWater(scene);
-buildMountains(scene);
-const grass = buildGrass(scene, world);
-const props = buildProps(scene, world);
+const env = buildSky(scene, gfx.renderer);
+const { sky, sun } = env;
 const effects = new Effects(scene);
 const sound = new Sound();
-const hud = new Hud(world);
+const hud = new Hud();
 let powerups = null;
 let spots = [];
 
+// har bir xarita bir marta quriladi va keshda saqlanadi; faolidan boshqalari yashirin
+const maps = new Map();
+let world = null, grass = null, props = null, mapId = null, quality = null;
+
+function buildMap(id) {
+  const group = new THREE.Group();
+  group.visible = false;
+  scene.add(group);
+  const w = createWorld(id);
+  if (id === 'desert') {
+    buildDesertTerrain(group);
+    buildWater(group, STYLES.desert.water);
+    buildMountains(group, { rings: [[330, 58, 0xc4a47c, 3], [430, 104, 0xd8bd94, 9]], snow: false, mesa: true });
+    return {
+      group, world: w,
+      grass: buildGrass(group, w, { low: 0x7e6e3c, high: 0xd4c27c, splat: desertSplat, perChunk: 360, keep: 0.4, tint: [0.88, 0.86, 0.8] }),
+      props: buildDesertProps(group, w),
+    };
+  }
+  buildTerrain(group);
+  buildWater(group);
+  buildMountains(group);
+  return { group, world: w, grass: buildGrass(group, w), props: buildProps(group, w) };
+}
+
+function loadMap(id) {
+  if (!MAP_LIST.some((m) => m.id === id)) id = MAP_LIST[0].id;
+  if (id === mapId) return;
+  useMap(id);
+  applyStyle(env, id);
+  if (!maps.has(id)) maps.set(id, buildMap(id));
+  for (const [k, m] of maps) m.group.visible = k === id;
+  ({ world, grass, props } = maps.get(id));
+  mapId = id;
+  hud.setMap(world, id);
+  effects.setTone(id);
+  if (quality) { grass.state.density = quality.grass; grass.state.range = quality.range; }
+}
+loadMap(settings.map);
+
 function applyQuality(name) {
-  const q = gfx.setQuality(name);
+  const q = quality = gfx.setQuality(name);
   setShadowQuality(sun, q.shadows, q.extent);
   grass.state.density = q.grass;
   grass.state.range = q.range;
@@ -169,6 +206,7 @@ function chooseNext(key) {
 
 const menu = createMenu({
   scene, camera, effects, sound, onFov: updatePointScale,
+  onMap: loadMap,
   onPlay: ({ name, cls, team }) => {
     menu.setError('');
     menu.setBusy(true);
@@ -234,7 +272,7 @@ $('leave').onclick = () => location.reload();
 let joinError = '';
 function connect(name, cls, team) {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => send({ t: 'join', name, cls, team });
+  ws.onopen = () => send({ t: 'join', name, cls, team, map: mapId });
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'welcome') welcome(m);
@@ -256,6 +294,7 @@ function connect(name, cls, team) {
 setInterval(() => send({ t: 'ping', ts: performance.now() }), 2000);
 
 function welcome(m) {
+  if (m.map) loadMap(m.map);
   myId = m.id;
   spots = m.spots;
   powerups = buildPowerups(scene, spots);
@@ -370,11 +409,20 @@ function destroyEffects(o, dx, dz) {
     effects.chunks(p, 10, 0x5a7a2c, 6, 0.7);
     effects.ground(p, 0.4);
     sound.play('crunch', p);
+  } else if (o.type === 'cactus') {
+    effects.chunks(p, 12, 0x5f8a42, 6, 0.7);
+    effects.ground(p, 0.4);
+    sound.play('crunch', p);
+  } else if (o.type === 'tent') {
+    effects.chunks(p, 18, 0xc9b28a, 7, 1);
+    effects.ground(p, 0.7);
+    sound.play('crunch', p);
   } else if (o.type === 'house') {
+    const bits = mapId === 'desert' ? [0xcfae7e, 0x7a5a3a, 0xb98d60] : [0xb9a58a, 0x8a4632, 0x6e665a];
     for (let i = 0; i < 4; i++) {
       const q = { x: o.x + (Math.random() - 0.5) * o.hx * 2, y: o.y + 1 + Math.random() * 3, z: o.z + (Math.random() - 0.5) * o.hz * 2 };
       effects.ground({ ...q, y: Math.max(q.y, WATER_LEVEL + 1) }, 1.2);
-      effects.chunks(q, 22, [0xb9a58a, 0x8a4632, 0x6e665a][i % 3], 10, 1.7);
+      effects.chunks(q, 22, bits[i % 3], 10, 1.7);
     }
     sound.play('boom', p);
     effects.addShake(p, 0.8);

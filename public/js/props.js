@@ -11,7 +11,7 @@ import { TEAMS, POWERUPS } from '/shared/constants.js';
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
 
-function makeMaterials() {
+export function makeMaterials() {
   const [rockC] = noiseColor(512, [0x66625a, 0x989080, 0x4d4b45], 63, { base: 4, grain: 24, contrast: 2.5 });
   return {
     plaster: [
@@ -81,7 +81,7 @@ function house(M, o, rng) {
   return b.build();
 }
 
-function houseRubble(M, o, rng) {
+export function houseRubble(M, o, rng) {
   const b = new Builder(0.3);
   const wall = M.plaster[o.variant];
   b.box(M.stone, o.hx * 2 + 0.25, 0.7, o.hz * 2 + 0.25, 0, 0, 0);
@@ -98,7 +98,7 @@ function houseRubble(M, o, rng) {
   return b.build();
 }
 
-function wall(M, o, rng, ruined) {
+export function wall(M, o, rng, ruined) {
   const b = new Builder(0.4);
   const rows = ruined ? 1 : Math.max(2, Math.round(o.h / 0.48));
   const rh = ruined ? 0.35 : o.h / rows;
@@ -116,7 +116,7 @@ function wall(M, o, rng, ruined) {
   return b.build();
 }
 
-function sandbags(M, o, rng, ruined) {
+export function sandbags(M, o, rng, ruined) {
   const b = new Builder(0.6);
   const bag = new THREE.SphereGeometry(0.5, 10, 7);
   const p = bag.attributes.position;
@@ -135,7 +135,7 @@ function sandbags(M, o, rng, ruined) {
   return b.build();
 }
 
-function crate(M, o) {
+export function crate(M, o) {
   const b = new Builder(0.55);
   const s = o.hx * 2, h = o.h;
   b.box(M.wood, s - 0.08, h - 0.08, s - 0.08, 0, h / 2, 0);
@@ -152,7 +152,7 @@ function crate(M, o) {
   return b.build();
 }
 
-function barrel(M) {
+export function barrel(M) {
   const b = new Builder(0.8);
   b.cyl(M.barrel, 0.62, 0.62, 1.45, 0, 0.73, 0, 0, 0, 0, 18);
   for (const y of [0.06, 0.48, 0.98, 1.42]) b.cyl(M.iron, 0.66, 0.66, 0.08, 0, y, 0, 0, 0, 0, 18);
@@ -161,7 +161,7 @@ function barrel(M) {
   return b.build();
 }
 
-function hedgehog(M) {
+export function hedgehog(M) {
   const b = new Builder(0.5);
   const beam = (rx, ry, rz) => {
     const q = new THREE.Euler(rx, ry, rz);
@@ -175,7 +175,7 @@ function hedgehog(M) {
   return b.build();
 }
 
-function rockGeometry(seed) {
+export function rockGeometry(seed) {
   const g = new THREE.IcosahedronGeometry(1, 3);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -188,7 +188,7 @@ function rockGeometry(seed) {
 }
 
 // shoxlar: kesishgan shaffof tekisliklar to'plami
-function foliageGeometry(kind) {
+export function foliageGeometry(kind) {
   const rng = mulberry32(kind ? 12 : 11);
   const b = new Builder();
   const key = {};
@@ -266,6 +266,53 @@ function tower(M, rng) {
   b.add(new THREE.ConeGeometry(2.7, 1.7, 8), M.roof[1], 0, 12.6, 0);
   b.cyl(M.iron, 0.09, 0.09, 4.4, 0, 15.2, 0);
   return b.build();
+}
+
+// markaziy bayroq, egallash halqasi va ikkala baza belgilari (barcha xaritalar uchun umumiy)
+export function buildObjectives(scene, M) {
+  const flag = buildFlag(0xe8e4d8);
+  flag.position.set(0, heightAt(0, 0) + 16.2, 0);
+  scene.add(flag);
+  const ringGeo = new THREE.RingGeometry(CAP.r - 0.45, CAP.r, 128, 1);
+  ringGeo.rotateX(-Math.PI / 2);
+  const rp = ringGeo.attributes.position;
+  for (let i = 0; i < rp.count; i++) rp.setY(i, heightAt(rp.getX(i), rp.getZ(i)) + 0.18);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, depthWrite: false });
+  scene.add(new THREE.Mesh(ringGeo, ringMat));
+
+  // bazalar
+  const flags = [flag];
+  BASES.forEach((base, team) => {
+    const color = new THREE.Color(TEAMS[team].color);
+    const b = new Builder(0.35);
+    const dir = team === 0 ? -1 : 1;
+    for (const z of [-27, 27]) {
+      const x = base.x + dir * 10, y = heightAt(x, z);
+      b.cyl(M.iron, 0.12, 0.16, 11, x, y + 5.5, z);
+      b.cyl(M.concrete, 0.8, 0.95, 0.5, x, y + 0.2, z);
+      const f = buildFlag(color, 3.6, 2.2);
+      f.position.set(x, y + 9.8, z);
+      scene.add(f);
+      flags.push(f);
+    }
+    b.build(scene);
+    const g = new THREE.RingGeometry(25.4, 26, 96, 1);
+    g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + base.x, z = p.getZ(i) + base.z;
+      p.setXYZ(i, x, heightAt(x, z) + 0.15, z);
+    }
+    scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, depthWrite: false })));
+  });
+
+  const setCapture = (owner, v) => {
+    const target = owner >= 0 ? new THREE.Color(TEAMS[owner].color) : new THREE.Color(0xe8e4d8);
+    flag.material.color.lerp(target, 0.1);
+    ringMat.color.copy(target);
+    if (owner < 0 && Math.abs(v) > 1) ringMat.color.lerp(new THREE.Color(TEAMS[v < 0 ? 0 : 1].color), Math.abs(v) / 100);
+  };
+  return { flags, setCapture };
 }
 
 export function buildProps(scene, world) {
@@ -418,53 +465,14 @@ export function buildProps(scene, world) {
     scene.add(trunk, crown);
   });
 
-  // markaziy bayroq va egallash halqasi
-  const flag = buildFlag(0xe8e4d8);
-  flag.position.set(0, heightAt(0, 0) + 16.2, 0);
-  scene.add(flag);
-  const ringGeo = new THREE.RingGeometry(CAP.r - 0.45, CAP.r, 128, 1);
-  ringGeo.rotateX(-Math.PI / 2);
-  const rp = ringGeo.attributes.position;
-  for (let i = 0; i < rp.count; i++) rp.setY(i, heightAt(rp.getX(i), rp.getZ(i)) + 0.18);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, depthWrite: false });
-  scene.add(new THREE.Mesh(ringGeo, ringMat));
-
-  // bazalar
-  const flags = [flag];
-  BASES.forEach((base, team) => {
-    const color = new THREE.Color(TEAMS[team].color);
-    const b = new Builder(0.35);
-    const dir = team === 0 ? -1 : 1;
-    for (const z of [-27, 27]) {
-      const x = base.x + dir * 10, y = heightAt(x, z);
-      b.cyl(M.iron, 0.12, 0.16, 11, x, y + 5.5, z);
-      b.cyl(M.concrete, 0.8, 0.95, 0.5, x, y + 0.2, z);
-      const f = buildFlag(color, 3.6, 2.2);
-      f.position.set(x, y + 9.8, z);
-      scene.add(f);
-      flags.push(f);
-    }
-    b.build(scene);
-    const g = new THREE.RingGeometry(25.4, 26, 96, 1);
-    g.rotateX(-Math.PI / 2);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i) + base.x, z = p.getZ(i) + base.z;
-      p.setXYZ(i, x, heightAt(x, z) + 0.15, z);
-    }
-    scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, depthWrite: false })));
-  });
+  const obj = buildObjectives(scene, M);
+  const { flags, setCapture } = obj;
 
   return {
     destroy(id, dx, dz, instant) { views.get(id)?.destroy(dx, dz, instant); },
     restore(id) { views.get(id)?.restore(); },
     restoreAll() { falling.length = 0; for (const v of views.values()) v.restore(); },
-    setCapture(owner, v) {
-      const target = owner >= 0 ? new THREE.Color(TEAMS[owner].color) : new THREE.Color(0xe8e4d8);
-      flag.material.color.lerp(target, 0.1);
-      ringMat.color.copy(target);
-      if (owner < 0 && Math.abs(v) > 1) ringMat.color.lerp(new THREE.Color(TEAMS[v < 0 ? 0 : 1].color), Math.abs(v) / 100);
-    },
+    setCapture,
     update(dt, time) {
       for (const f of flags) f.userData.time.value = time + f.position.x;
       for (let i = falling.length - 1; i >= 0; i--) {

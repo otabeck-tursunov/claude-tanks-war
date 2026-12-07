@@ -301,3 +301,71 @@ export function labelTexture(draw, w = 256, h = w) {
   draw(ctx, w, h);
   return texture(c, { repeat: false });
 }
+
+// ---------- cho'l teksturalari ----------
+// Yorilgan loy: Voronoy hujayralari va qorong'u yoriqlar (choksiz)
+function crackedClay(S, seed) {
+  const r = mulberry32(seed), n = 56;
+  const pts = Array.from({ length: n }, () => [r(), r()]);
+  const tone = pts.map(() => 0.88 + r() * 0.24);
+  const fine = tileFbm(seed + 3, 6, 4);
+  const [c] = pixels(S, (u, v) => {
+    let d1 = 9, d2 = 9, id = 0;
+    for (let i = 0; i < n; i++) {
+      let dx = Math.abs(u - pts[i][0]), dy = Math.abs(v - pts[i][1]);
+      dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy);
+      const d = Math.hypot(dx, dy);
+      if (d < d1) { d2 = d1; d1 = d; id = i; } else if (d < d2) d2 = d;
+    }
+    const edge = d2 - d1;
+    const crack = 1 - Math.min(1, Math.max(0, (edge - 0.004) / 0.012));
+    const k = tone[id] * (0.92 + fine(u, v) * 0.16) * (1 - crack * 0.4) * (0.9 + Math.min(1, edge * 14) * 0.1);
+    return [196 * k, 158 * k, 112 * k];
+  });
+  return c;
+}
+
+// Qumtosh qatlamlari: gorizontal rangli chiziqlar
+function sandstoneStrata(S, seed) {
+  const r = mulberry32(seed), n = tileFbm(seed + 1, 3, 4), g = tileFbm(seed + 2, 12, 3);
+  const pal = [[184, 112, 64], [212, 158, 98], [140, 80, 44], [224, 188, 134], [168, 96, 54], [200, 138, 84]];
+  const bands = Array.from({ length: 14 }, () => pal[(r() * pal.length) | 0]);
+  const [c] = pixels(S, (u, v) => {
+    const t = (v + (n(u, v) - 0.5) * 0.12) * bands.length;
+    const i = Math.floor(t), f = t - i;
+    const a = bands[((i % 14) + 14) % 14], b = bands[(((i + 1) % 14) + 14) % 14];
+    const m = f > 0.82 ? (f - 0.82) / 0.18 : 0;
+    const k = 0.9 + g(u, v) * 0.22 - (f < 0.06 ? 0.14 : 0);
+    return [(a[0] + (b[0] - a[0]) * m) * k, (a[1] + (b[1] - a[1]) * m) * k, (a[2] + (b[2] - a[2]) * m) * k];
+  });
+  return c;
+}
+
+let desertCache = null;
+export function desertTextures() {
+  if (desertCache) return desertCache;
+  const S = 512;
+  const [sand, sg] = noiseColor(S, [0xd8b476, 0xeacd90, 0xc4964f], 11, { base: 6, grain: 14, contrast: 1.5 });
+  strokes(sg, S, 2600, ['#f4dfaa44', '#b0834533', '#fff0c622'], 14, 1.2);
+  const clay = crackedClay(256, 12);
+  const [gravel, gg] = noiseColor(S, [0x9a8467, 0xb59b78, 0x7b6850], 13, { base: 6, grain: 30 });
+  pebbles(gg, S, 1100, ['#c4ad88', '#8c7656', '#a9936c', '#6f5d44', '#d8c6a0'], 1, 4.2);
+  const rock = sandstoneStrata(S, 14);
+  const [flag, fg] = noiseColor(S, [0x9c8460, 0xb89c72], 15, { base: 4, grain: 16 });
+  const step = S / 8;
+  for (let j = 0; j < 8; j++)
+    for (let i = 0; i < 8; i++) {
+      const v = R(150, 205) | 0;
+      const x = (i + (j % 2) * 0.5) * step + R(-2, 2), y = j * step + R(-2, 2);
+      for (const ox of [0, -S]) {
+        fg.fillStyle = `rgb(${v + 20},${v},${v - 38})`;
+        fg.beginPath(); fg.roundRect(x + ox + 3, y + 3, step - 6, step - 6, 6); fg.fill();
+        fg.strokeStyle = 'rgba(60,40,20,.35)'; fg.lineWidth = 2; fg.stroke();
+      }
+    }
+  strokes(fg, S, 160, ['#3c281455', '#e8d2a044'], 30, 1.6);
+  return desertCache = {
+    sand: texture(sand), clay: texture(clay), gravel: texture(gravel), rock: texture(rock), flag: texture(flag),
+    detailNormal: normalFromCanvas(sand, 2.4),
+  };
+}

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { heightAt, BASES, CAP, GRID_HALF } from '/shared/map.js';
 import { CLASSES, TEAMS, POWERUPS, ABILITY, SCORE_LIMIT, MAP_HALF, WATER_LEVEL } from '/shared/constants.js';
 import { splatAt } from './environment.js';
+import { desertSplat } from './desertEnv.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -13,8 +14,9 @@ const el = (tag, cls, text) => {
 };
 
 export class Hud {
-  constructor(world) {
-    this.world = world;
+  constructor() {
+    this.world = null;
+    this.maps = new Map();
     this.labels = new Map();
     this.floats = [];
     this.dirs = [];
@@ -22,13 +24,21 @@ export class Hud {
     this.hitT = 0;
     this.annT = 0;
     this.v = new THREE.Vector3();
-    this.mapBase = this.renderMap();
+    this.mapBase = null;
     this.mapCtx = $('minimap').getContext('2d');
   }
 
   show() { $('hud').classList.remove('hidden'); }
 
-  renderMap() {
+  // xarita almashganda: dunyo va tayyor (keshlangan) kichik xarita rasmi
+  setMap(world, id) {
+    this.world = world;
+    if (!this.maps.has(id)) this.maps.set(id, this.renderMap(id));
+    this.mapBase = this.maps.get(id);
+  }
+
+  renderMap(id) {
+    const desert = id === 'desert';
     const S = 240, c = document.createElement('canvas');
     c.width = c.height = S;
     const ctx = c.getContext('2d'), img = ctx.createImageData(S, S);
@@ -36,11 +46,22 @@ export class Hud {
       for (let i = 0; i < S; i++) {
         const x = (i / S) * MAP_HALF * 2 - MAP_HALF, z = (j / S) * MAP_HALF * 2 - MAP_HALF;
         const h = heightAt(x, z), slope = heightAt(x - 2, z - 2) - heightAt(x + 2, z + 2);
-        const [dirt, rock, cobble] = splatAt(x, z, 0);
-        let col = [76, 98, 46];
-        if (dirt > 0.4) col = [133, 111, 76];
-        if (cobble > 0.5 || rock > 0.5) col = [118, 112, 100];
-        if (h < WATER_LEVEL) col = [48, 90, 112];
+        let col, water;
+        if (desert) {
+          const [clay, rock, flag] = desertSplat(x, z, Math.min(1, Math.abs(slope) * 0.25));
+          col = [214, 178, 116];
+          if (clay > 0.45) col = [180, 144, 98];
+          if (flag > 0.5) col = [165, 140, 104];
+          if (rock > 0.5) col = [150, 108, 74];
+          water = [56, 134, 128];
+        } else {
+          const [dirt, rock, cobble] = splatAt(x, z, 0);
+          col = [76, 98, 46];
+          if (dirt > 0.4) col = [133, 111, 76];
+          if (cobble > 0.5 || rock > 0.5) col = [118, 112, 100];
+          water = [48, 90, 112];
+        }
+        if (h < WATER_LEVEL) col = water;
         const k = 1 + Math.max(-0.3, Math.min(0.3, slope * 0.13));
         img.data.set([col[0] * k, col[1] * k, col[2] * k, 255], (j * S + i) * 4);
       }

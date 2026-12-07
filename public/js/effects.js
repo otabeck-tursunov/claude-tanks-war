@@ -82,7 +82,15 @@ class Particles {
 }
 
 export class Effects {
+  // xaritaga xos chang va tuproq ranglari
+  setTone(id) {
+    this.tone = id === 'desert'
+      ? { dust: [0.86, 0.72, 0.5], soil: [[0.72, 0.58, 0.38], [0.82, 0.7, 0.52]], chunk: 0x9a7a50 }
+      : { dust: [0.66, 0.57, 0.43], soil: [[0.42, 0.33, 0.22], [0.62, 0.55, 0.43]], chunk: 0x5a4630 };
+  }
+
   constructor(scene) {
+    this.setTone('valley');
     this.scene = scene;
     const puff = puffTexture(), glow = glowTexture();
     this.smoke = new Particles(scene, 2600, puff, false);
@@ -250,8 +258,8 @@ export class Effects {
       return;
     }
     for (let i = 0; i < 24 * size; i++)
-      this.smoke.add({ x: p.x, y: p.y + 0.2, z: p.z, vx: R(-5, 5), vy: R(1, 11) * size, vz: R(-5, 5), life: R(0.8, 2.2), s0: 0.7, s1: R(2, 4.5) * size, grav: 3.5, drag: 1.8, a: 0.8, c0: [0.42, 0.33, 0.22], c1: [0.62, 0.55, 0.43] });
-    this.chunks(p, 12 * size, 0x5a4630, 9, 0.7);
+      this.smoke.add({ x: p.x, y: p.y + 0.2, z: p.z, vx: R(-5, 5), vy: R(1, 11) * size, vz: R(-5, 5), life: R(0.8, 2.2), s0: 0.7, s1: R(2, 4.5) * size, grav: 3.5, drag: 1.8, a: 0.8, c0: this.tone.soil[0], c1: this.tone.soil[1] });
+    this.chunks(p, 12 * size, this.tone.chunk, 9, 0.7);
     this.decal(this.scorches, p.x, p.z, R(2.6, 3.6) * size, R(0, 6));
   }
 
@@ -271,7 +279,7 @@ export class Effects {
       x: x + R(-0.3, 0.3), y: water ? WATER_LEVEL + 0.15 : y + 0.25, z: z + R(-0.3, 0.3),
       vx: vx + R(-1, 1), vy: water ? R(1, 4) : R(0.2, 1.3), vz: vz + R(-1, 1),
       life: water ? R(0.4, 0.9) : R(0.9, 2.2), s0: 0.7, s1: R(2, 3.8), drag: 1.8, grav: water ? 9 : -0.15,
-      a: strength * (water ? 0.65 : 0.34), c0: water ? [0.85, 0.92, 0.95] : [0.66, 0.57, 0.43],
+      a: strength * (water ? 0.65 : 0.34), c0: water ? [0.85, 0.92, 0.95] : this.tone.dust,
     });
   }
 

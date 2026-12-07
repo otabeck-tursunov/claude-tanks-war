@@ -3,23 +3,23 @@ import {
   CLASSES, CLASS_KEYS, AMMO, SPREAD, ABILITY, POWERUPS, TICK, TEAM_SIZE, SCORE_LIMIT, MATCH_TIME,
   RESPAWN_TIME, KILL_SCORE, CAP_SCORE_PER_SEC, CHARGE_DAMAGE, clamp, wrapAngle,
 } from '../shared/constants.js';
-import { createWorld, BASES, CAP, PROP_TYPES, heightAt } from '../shared/map.js';
+import { createWorld, useMap, BASES, CAP, POWER_SPOTS, PROP_TYPES, heightAt } from '../shared/map.js';
 import { stepTank, muzzlePoint, raycast, stepShell } from '../shared/physics.js';
 import { createBrain, think } from './bots.js';
 
 const BOT_NAMES = ['Botir', 'Shiddat', 'Temur', 'Bo‘ron', 'Qalqon', 'Sherzod', 'Chaqmoq', 'Lochin-7',
   'Jasur', 'Dovul', 'Polvon', 'Yashin', 'Burgut', 'Qoya', 'Sardor', 'Alanga'];
 const IDLE_INPUT = { th: 0, st: 0, br: 0, bo: 0, fi: 0 };
-const POWER_SPOTS = [[0, -34], [0, 34], [-4, 96], [4, -96], [92, -76], [-92, 76], [36, 56], [-36, -56]];
 const POWER_KEYS = Object.keys(POWERUPS);
 const r2 = (v) => Math.round(v * 100) / 100;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
 export class Game {
-  constructor({ bots = true, rng = Math.random } = {}) {
+  constructor({ bots = true, rng = Math.random, map = "valley" } = {}) {
     this.rng = rng;
     this.useBots = bots;
-    this.world = createWorld();
+    this.world = createWorld(map);
+    this.mapId = this.world.mapId;
     this.tanks = new Map();
     this.events = [];
     this.nextId = 1;
@@ -61,6 +61,7 @@ export class Game {
   }
 
   addPlayer(name, cls, bot = false, pref = null) {
+    useMap(this.mapId);
     if (!bot && this.teamCount(0, true) + this.teamCount(1, true) === 0) this.resetMatch();
     const h0 = this.teamCount(0, true), h1 = this.teamCount(1, true);
     let team;
@@ -93,6 +94,7 @@ export class Game {
   }
 
   balanceBots() {
+    useMap(this.mapId);
     const humans = this.teamCount(0, true) + this.teamCount(1, true);
     for (const team of [0, 1]) {
       const want = this.useBots && humans > 0 ? TEAM_SIZE : 0;
@@ -173,6 +175,7 @@ export class Game {
   }
 
   ability(id, k, x, z) {
+    useMap(this.mapId);
     const t = this.tanks.get(id);
     if (!t || !t.alive || this.state !== 'play') return false;
     if (k === 'smoke' && t.cds.smoke <= 0) {
@@ -511,6 +514,7 @@ export class Game {
   }
 
   tick(dt = TICK) {
+    useMap(this.mapId);
     this.time += dt;
     this.balanceBots();
     if (this.state === 'end') {

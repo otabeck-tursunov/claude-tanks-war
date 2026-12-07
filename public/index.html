@@ -37,7 +37,7 @@
   <div id="menu" class="hidden">
     <div class="shade"></div>
     <header id="mTop">
-      <div class="brand"><h1>TANKLAR <em>JANGI</em></h1><p>Eski Vodiy · jamoaviy onlayn jang</p></div>
+      <div class="brand"><h1>TANKLAR <em>JANGI</em></h1><p><span id="brandMap">Eski Vodiy</span> · jamoaviy onlayn jang</p></div>
       <nav id="tabs">
         <button type="button" data-tab="play" class="on">Jang</button>
         <button type="button" data-tab="garage">Garaj</button>
@@ -51,6 +51,9 @@
         <form id="joinForm">
           <label for="name">Chaqiruv ismingiz</label>
           <input id="name" maxlength="16" placeholder="Tankchi" autocomplete="off">
+          <label>Xarita</label>
+          <div id="mapPick"></div>
+          <small id="mapDesc" class="mapDesc"></small>
           <label>Jamoa</label>
           <div id="teamBox"></div>
           <label>Tanki</label>

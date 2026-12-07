@@ -1,4 +1,4 @@
-// Osmon, yorug'lik, relyef, suv, maysa va uzoq tog'lar
+// Osmon, yorug'lik, relyef, suv, maysa va uzoq tog'lar (har bir xarita uslubi STYLES da)
 import * as THREE from 'three';
 import { heightAt, roadZ, riverDist, fbm, noise2, mulberry32, BASES, GRID_HALF } from '/shared/map.js';
 import { WATER_LEVEL, smoothstep, MAP_HALF } from '/shared/constants.js';
@@ -8,35 +8,59 @@ export const SUN_DIR = new THREE.Vector3(-0.45, 0.62, 0.64).normalize();
 export const FOG_COLOR = new THREE.Color(0xb9c9d6);
 export const timeUniform = { value: 0 };
 
-const NOISE_GLSL = /* glsl */`
+// Xaritaga xos yorug'lik, osmon va tuman sozlamalari
+export const STYLES = {
+  valley: {
+    fog: 0xb9c9d6, fogDensity: 0.0033, sunDir: [-0.45, 0.62, 0.64], sunColor: 0xffe6bd, sunPower: 3.1,
+    hemi: [0xbcd6ff, 0x5a4a30, 0.75], envGround: 0x4c4a33, envIntensity: 0.55, exposure: 0.95,
+    sky: { mid: [0.30, 0.52, 0.80], zenith: [0.09, 0.22, 0.48], glow: [1.0, 0.72, 0.42], cloud: [0.5, 0.78], halo: 0.28, band: 0.22 },
+    water: { shallow: [0.16, 0.28, 0.22], deep: [0.015, 0.085, 0.10], sky: 0x7f9fc0, foam: [0.85, 0.9, 0.9] },
+    ambient: 0.015,
+  },
+  desert: {
+    fog: 0xe0c9a0, fogDensity: 0.0029, sunDir: [-0.36, 0.52, 0.77], sunColor: 0xffd49a, sunPower: 3.7,
+    hemi: [0xd8e6ff, 0x9a7440, 0.8], envGround: 0x9b7a4a, envIntensity: 0.62, exposure: 1.02,
+    sky: { mid: [0.50, 0.66, 0.86], zenith: [0.12, 0.29, 0.62], glow: [1.0, 0.8, 0.5], cloud: [0.72, 0.92], halo: 0.42, band: 0.36 },
+    water: { shallow: [0.12, 0.5, 0.46], deep: [0.01, 0.2, 0.26], sky: 0xa9c6d4, foam: [0.93, 0.92, 0.84] },
+    ambient: 0.03,
+  },
+};
+
+export const NOISE_GLSL = /* glsl */`
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
 float fb(vec2 p){ float a=0.5,s=0.0; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+vec2(7.1,3.7); a*=0.5; } return s; }
 `;
 
+const SKY = {
+  sunDir: { value: SUN_DIR }, time: timeUniform, horizon: { value: FOG_COLOR },
+  midC: { value: new THREE.Color() }, zenithC: { value: new THREE.Color() }, glowC: { value: new THREE.Color() },
+  cloud: { value: new THREE.Vector2() }, halo: { value: 0.28 }, band: { value: 0.22 },
+};
+
 function skyMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: SUN_DIR }, time: timeUniform, horizon: { value: FOG_COLOR } },
+    uniforms: SKY,
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: /* glsl */`
-      uniform vec3 sunDir, horizon; uniform float time; varying vec3 vDir;
+      uniform vec3 sunDir, horizon, midC, zenithC, glowC; uniform vec2 cloud; uniform float time, halo, band; varying vec3 vDir;
       ${NOISE_GLSL}
       void main(){
         vec3 d = normalize(vDir);
         float y = max(d.y, 0.0);
-        vec3 col = mix(horizon, vec3(0.30,0.52,0.80), smoothstep(0.0,0.22,y));
-        col = mix(col, vec3(0.09,0.22,0.48), smoothstep(0.2,0.85,y));
+        vec3 col = mix(horizon, midC, smoothstep(0.0,band,y));
+        col = mix(col, zenithC, smoothstep(0.2,0.85,y));
         float s = max(dot(d, sunDir), 0.0);
-        col += vec3(1.0,0.72,0.42)*pow(s,8.0)*0.28 + vec3(1.0,0.9,0.7)*pow(s,90.0)*0.5;
+        col += glowC*pow(s,8.0)*halo + vec3(1.0,0.9,0.7)*pow(s,90.0)*0.5;
         col += vec3(1.0,0.93,0.78)*smoothstep(0.99955,0.99975,s)*7.0;
         if (d.y > 0.0) {
           vec2 uv = d.xz/(d.y+0.16)*1.5 + vec2(time*0.006, time*0.002);
           float c = fb(uv + fb(uv*1.7)*0.9);
-          float cover = smoothstep(0.5,0.78,c)*smoothstep(0.015,0.16,d.y);
+          float cover = smoothstep(cloud.x,cloud.y,c)*smoothstep(0.015,0.16,d.y);
           float shade = smoothstep(0.55,0.95,fb(uv+sunDir.xz*0.12+fb(uv*1.7)*0.9));
-          vec3 cc = mix(vec3(1.08,1.04,0.99), vec3(0.58,0.64,0.74), shade) + vec3(1.0,0.7,0.4)*pow(s,6.0)*0.35;
+          vec3 cc = mix(vec3(1.08,1.04,0.99), vec3(0.58,0.64,0.74), shade) + glowC*pow(s,6.0)*0.35;
           col = mix(col, cc, cover*0.92);
         }
         gl_FragColor = vec4(col,1.0);
@@ -49,18 +73,6 @@ export function buildSky(scene, renderer) {
   sky.frustumCulled = false;
   sky.renderOrder = -10;
   scene.add(sky);
-
-  const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), skyMaterial()));
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(49, 24), new THREE.MeshBasicMaterial({ color: 0x4c4a33 }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -3;
-  envScene.add(ground);
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(envScene, 0, 0.1, 100).texture;
-  scene.environmentIntensity = 0.55;
-  pm.dispose();
-
   scene.fog = new THREE.FogExp2(FOG_COLOR, 0.0033);
 
   const sun = new THREE.DirectionalLight(0xffe6bd, 3.1);
@@ -72,7 +84,44 @@ export function buildSky(scene, renderer) {
   scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight(0xbcd6ff, 0x5a4a30, 0.75);
   scene.add(hemi);
-  return { sky, sun };
+  const env = { scene, renderer, sky, sun, hemi, cache: new Map() };
+  applyStyle(env, 'valley');
+  return env;
+}
+
+// Osmon, tuman, quyosh va atrof-muhit yoritishini tanlangan xarita uslubiga o'tkazadi
+export function applyStyle(env, id) {
+  const st = STYLES[id] || STYLES.valley;
+  const k = st.sky;
+  SKY.midC.value.setRGB(...k.mid);
+  SKY.zenithC.value.setRGB(...k.zenith);
+  SKY.glowC.value.setRGB(...k.glow);
+  SKY.cloud.value.set(...k.cloud);
+  SKY.halo.value = k.halo;
+  SKY.band.value = k.band;
+  FOG_COLOR.set(st.fog);
+  SUN_DIR.set(...st.sunDir).normalize();
+  env.scene.fog.density = st.fogDensity;
+  env.sun.color.set(st.sunColor);
+  env.sun.intensity = st.sunPower;
+  env.hemi.color.set(st.hemi[0]);
+  env.hemi.groundColor.set(st.hemi[1]);
+  env.hemi.intensity = st.hemi[2];
+  env.renderer.toneMappingExposure = st.exposure;
+  if (!env.cache.has(id)) {
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), skyMaterial()));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(49, 24), new THREE.MeshBasicMaterial({ color: st.envGround }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -3;
+    envScene.add(ground);
+    const pm = new THREE.PMREMGenerator(env.renderer);
+    env.cache.set(id, pm.fromScene(envScene, 0, 0.1, 100).texture);
+    pm.dispose();
+  }
+  env.scene.environment = env.cache.get(id);
+  env.scene.environmentIntensity = st.envIntensity;
+  return st;
 }
 
 export function setShadowQuality(sun, size, extent) {
@@ -104,8 +153,8 @@ export function splatAt(x, z, slope) {
   return [dirt, rock, cobble];
 }
 
-export function buildTerrain(scene) {
-  const tex = groundTextures();
+// Relyef to'ri: balandlik va qoplama aralashmasi (splat) vertekslarga yoziladi
+export function terrainGeometry(splatFn) {
   const size = GRID_HALF * 2, seg = 370;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
@@ -114,9 +163,15 @@ export function buildTerrain(scene) {
   geo.computeVertexNormals();
   const splat = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++)
-    splat.set(splatAt(pos.getX(i), pos.getZ(i), 1 - geo.attributes.normal.getY(i) ** 3), i * 3);
+    splat.set(splatFn(pos.getX(i), pos.getZ(i), 1 - geo.attributes.normal.getY(i) ** 3), i * 3);
   geo.setAttribute('splat', new THREE.BufferAttribute(splat, 3));
+  return geo;
+}
 
+export function buildTerrain(scene) {
+  const tex = groundTextures();
+  const size = GRID_HALF * 2;
+  const geo = terrainGeometry(splatAt);
   tex.detailNormal.repeat.set(size / 5, size / 5);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, normalMap: tex.detailNormal, normalScale: new THREE.Vector2(0.65, 0.65) });
   mat.envMapIntensity = 0.5;
@@ -153,7 +208,7 @@ export function buildTerrain(scene) {
   return mesh;
 }
 
-export function buildWater(scene) {
+export function buildWater(scene, pal = STYLES.valley.water) {
   const n = GRID_HALF * 2 + 1;
   const data = new Uint8Array(n * n);
   for (let j = 0; j < n; j++)
@@ -172,7 +227,7 @@ export function buildWater(scene) {
       #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D depthMap; uniform float time; uniform vec3 sunDir, sky; varying vec3 vW;
+      uniform sampler2D depthMap; uniform float time; uniform vec3 sunDir, sky, shallowC, deepC, foamC; varying vec3 vW;
       #include <fog_pars_fragment>
       ${NOISE_GLSL}
       float wave(vec2 p){ return vn(p*0.55+vec2(time*0.5,time*0.2))*0.6 + vn(p*1.4-vec2(time*0.3,time*0.7))*0.3 + vn(p*3.3+vec2(time,-time))*0.1; }
@@ -184,11 +239,11 @@ export function buildWater(scene) {
         vec3 V = normalize(cameraPosition - vW);
         float fres = 0.06 + 0.94*pow(1.0-max(dot(N,V),0.0), 4.0);
         float d = clamp(dp*1.6,0.0,1.0);
-        vec3 col = mix(vec3(0.16,0.28,0.22), vec3(0.015,0.085,0.10), d);
+        vec3 col = mix(shallowC, deepC, d);
         col = mix(col, sky, fres);
         col += vec3(1.0,0.9,0.7)*pow(max(dot(reflect(-sunDir,N),V),0.0), 160.0)*3.0;
         float foam = smoothstep(0.16,0.0,dp - vn(vW.xz*1.7+time*0.7)*0.09);
-        col = mix(col, vec3(0.85,0.9,0.9), foam*0.65);
+        col = mix(col, foamC, foam*0.65);
         gl_FragColor = vec4(col, clamp(0.45 + d*0.4 + fres*0.4 + foam, 0.0, 0.96));
         #include <fog_fragment>
       }`,
@@ -196,11 +251,15 @@ export function buildWater(scene) {
   mat.uniforms.depthMap = { value: depth };
   mat.uniforms.time = timeUniform;
   mat.uniforms.sunDir = { value: SUN_DIR };
-  mat.uniforms.sky = { value: new THREE.Color(0x7f9fc0) };
+  mat.uniforms.sky = { value: new THREE.Color(pal.sky) };
+  mat.uniforms.shallowC = { value: new THREE.Color(...pal.shallow) };
+  mat.uniforms.deepC = { value: new THREE.Color(...pal.deep) };
+  mat.uniforms.foamC = { value: new THREE.Color(...pal.foam) };
   const water = new THREE.Mesh(new THREE.PlaneGeometry(GRID_HALF * 2, GRID_HALF * 2), mat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = WATER_LEVEL;
   scene.add(water);
+  return water;
 }
 
 export function addWind(material, strength, heightScale = 1) {
@@ -222,10 +281,10 @@ export function addWind(material, strength, heightScale = 1) {
   return material;
 }
 
-function grassGeometry() {
+function grassGeometry(lowHex = 0x3c5418, highHex = 0xa9b85a) {
   const rng = mulberry32(5);
   const pos = [], col = [], nor = [];
-  const low = new THREE.Color(0x3c5418), high = new THREE.Color(0xa9b85a);
+  const low = new THREE.Color(lowHex), high = new THREE.Color(highHex);
   for (let b = 0; b < 9; b++) {
     const x = (rng() - 0.5) * 1.1, z = (rng() - 0.5) * 1.1, a = rng() * 6.28;
     const h = 0.3 + rng() * 0.42, w = 0.045 + rng() * 0.035;
@@ -242,8 +301,10 @@ function grassGeometry() {
   return g;
 }
 
-export function buildGrass(scene, world) {
-  const geo = grassGeometry();
+// opts: low/high (rang), splat (qoplama funksiyasi), perChunk (zichlik), keep (qoldirish ehtimoli), tint (RGB ko'paytirgich)
+export function buildGrass(scene, world, opts = {}) {
+  const { low = 0x3c5418, high = 0xa9b85a, splat: splatFn = splatAt, perChunk = 520, keep = 1, tint = [0.85, 0.95, 0.85] } = opts;
+  const geo = grassGeometry(low, high);
   const mat = addWind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.16, 1);
   const rng = mulberry32(31);
   const CELL = 40, chunks = [];
@@ -251,12 +312,13 @@ export function buildGrass(scene, world) {
   for (let cx = -MAP_HALF - 12; cx < MAP_HALF + 12; cx += CELL)
     for (let cz = -MAP_HALF - 12; cz < MAP_HALF + 12; cz += CELL) {
       const list = [];
-      for (let i = 0; i < 520; i++) {
+      for (let i = 0; i < perChunk; i++) {
         const x = cx + rng() * CELL, z = cz + rng() * CELL;
+        if (keep < 1 && rng() > keep) continue;
         const y = heightAt(x, z);
         if (y < WATER_LEVEL + 0.35) continue;
         const slope = Math.abs(heightAt(x + 1, z) - y) + Math.abs(heightAt(x, z + 1) - y);
-        const [dirt, rock, cobble] = splatAt(x, z, Math.min(1, slope * 0.5));
+        const [dirt, rock, cobble] = splatFn(x, z, Math.min(1, slope * 0.5));
         if (dirt > 0.35 || rock > 0.3 || cobble > 0.2 || slope > 0.9) continue;
         const inHouse = [...world.query(x - 1, z - 1, x + 1, z + 1)]
           .some((o) => o.type === 'house' && Math.hypot(o.x - x, o.z - z) < o.bound);
@@ -271,7 +333,7 @@ export function buildGrass(scene, world) {
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
         const k = fbm(x / 31, z / 31, 3);
-        mesh.setColorAt(i, color.setRGB(0.85 + k * 0.55, 0.95 + k * 0.25, 0.85));
+        mesh.setColorAt(i, color.setRGB(tint[0] + k * 0.55, tint[1] + k * 0.25, tint[2]));
       });
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
@@ -291,29 +353,35 @@ export function buildGrass(scene, world) {
   };
 }
 
-export function buildMountains(scene) {
-  const rings = [[330, 62, 0x5f7488, 3], [430, 105, 0x7c93aa, 9]];
+export function buildMountains(scene, opts = {}) {
+  const { rings = [[330, 62, 0x5f7488, 3], [430, 105, 0x7c93aa, 9]], snow = true, mesa = false } = opts;
+  const meshes = [];
   for (const [radius, tall, color, seed] of rings) {
     const seg = 220, rows = 10;
     const geo = new THREE.CylinderGeometry(radius, radius, 1, seg, rows, true);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
-    const base = new THREE.Color(color), snow = new THREE.Color(0xe4ecf5), c = new THREE.Color();
+    const base = new THREE.Color(color), snowCol = new THREE.Color(0xe4ecf5), c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const a = Math.atan2(pos.getZ(i), pos.getX(i));
       const t = pos.getY(i) + 0.5;
-      const ridge = fbm(Math.cos(a) * 6 + seed, Math.sin(a) * 6 + seed, 5);
-      const peak = tall * Math.pow(ridge, 1.6) * 2.1;
+      const ridge = mesa ? fbm(Math.cos(a) * 2.6 + seed, Math.sin(a) * 2.6 + seed, 3) : fbm(Math.cos(a) * 6 + seed, Math.sin(a) * 6 + seed, 5);
+      // mesa: tekis tepali va tik yonbag'irli qatlamli qoyalar
+      const peak = mesa ? tall * (0.32 + 0.95 * smoothstep(0.4, 0.46, ridge)) * (0.94 + fbm(a * 5 + seed, 3, 2) * 0.12) : tall * Math.pow(ridge, 1.6) * 2.1;
       const r = radius + (1 - t) * -60 + (fbm(a * 30, t * 7 + seed, 3) - 0.5) * 22 * t;
-      const y = -4 + t * peak;
+      const tt = mesa ? Math.min(1, Math.round(t * 5 + (fbm(a * 9 + seed, 1, 2) - 0.5) * 0.6) / 5 * 0.55 + t * 0.45) : t;
+      const y = -4 + tt * peak;
       pos.setXYZ(i, Math.cos(a) * r, y, Math.sin(a) * r);
       c.copy(base).multiplyScalar(0.75 + fbm(a * 55, t * 16, 3) * 0.5);
-      c.lerp(snow, smoothstep(tall * 0.72, tall * 0.95, y + fbm(a * 70, t * 9, 3) * 18));
+      if (mesa) c.multiplyScalar(0.8 + 0.2 * Math.sin(y * 0.85 + fbm(a * 40, t * 5, 2) * 5));
+      else if (snow) c.lerp(snowCol, smoothstep(tall * 0.72, tall * 0.95, y + fbm(a * 70, t * 9, 3) * 18));
       c.lerp(FOG_COLOR, (1 - t) * 0.65 + (seed > 5 ? 0.25 : 0.08));
       colors.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
     scene.add(mesh);
+    meshes.push(mesh);
   }
+  return meshes;
 }

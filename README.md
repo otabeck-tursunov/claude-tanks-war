@@ -27,6 +27,13 @@ Ikki jamoa (Qizil va Ko'k), jang 10 daqiqa yoki 1000 ochkogacha.
 | Dushman tankini yo'q qilish | +25 |
 | Markaziy minorani ushlab turish | +2.5 / soniya |
 
+### Xaritalar
+
+Menyuda xarita tanlanadi; har bir xaritaning o'z jangi (xonasi) va hisobi bor.
+
+- **Eski Vodiy** — yashil vodiy, ikki daryo, tog' qishloqlari: o'rta masofa va to'siqlar.
+- **Qizilqum** — cho'l: qum barxanlari, quruq o'zan, ikkita voha, karvonsaroy va markazdagi ziggurat; ochiq maydon va uzoq masofa. Palma, kaktus, chodir va sinch uylar yo'q qilinadi yoki bosib o'tiladi.
+
 ### Tanklar
 
 | Tank | Turi | Kuchli tomoni |

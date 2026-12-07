@@ -84,6 +84,9 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; margin-right: 4p
 .pickBody small { display: block; opacity: .65; font-size: 12px; margin-top: 1px; }
 .arr { cursor: pointer; width: 42px; font-size: 26px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 8px; transition: .15s; }
 .arr:hover { background: rgba(255, 203, 82, .18); color: var(--gold); border-color: var(--gold); }
+.mapDesc { display: block; min-height: 30px; font-size: 12px; opacity: .7; line-height: 1.35; }
+.seg button.m-desert.on { background: rgba(236, 176, 82, .26); color: #ffcf82; }
+.seg button[data-n]:not([data-n=""])::after { content: attr(data-n); margin-left: 7px; padding: 1px 6px; font-size: 11px; border-radius: 9px; background: rgba(93, 255, 122, .22); color: #8dffa2; }
 .match { padding-top: 14px; border-top: 1px solid var(--line); }
 .mTitle { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .6; margin-bottom: 6px; }
 .mScore { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -355,3 +358,6 @@ body.touch #hud { padding-left: var(--sl); padding-right: var(--sr); }
   .keys { gap: 6px 18px; font-size: 12px; }
   #pause .box { padding: 16px; gap: 10px; }
 }
+
+/* past (yotiq telefon) ekranlarda xarita tavsifi yashiriladi */
+@media (max-height: 520px) { .mapDesc { display: none; } }

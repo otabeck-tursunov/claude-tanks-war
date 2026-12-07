@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { Game } from './game.js';
 import { TICK, MAX_PLAYERS } from '../shared/constants.js';
+import { MAP_LIST, isMap, useMap } from '../shared/map.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 3000;
@@ -76,16 +77,18 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const game = new Game({ bots: process.env.BOTS !== '0' });
+// har bir xarita uchun alohida jang xonasi
+const games = new Map(MAP_LIST.map((m) => [m.id, new Game({ bots: process.env.BOTS !== '0', map: m.id })]));
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
 const clients = new Map(); // ws -> {id, tokens, chatAt, alive}
 
-const humanCount = () => [...clients.values()].filter((c) => c.id).length;
-const status = () => ({
-  players: humanCount(), bots: [...game.tanks.values()].filter((t) => t.bot).length, max: MAX_PLAYERS,
+const humanCount = (game) => [...clients.values()].filter((c) => c.id && (!game || c.game === game)).length;
+const roomStatus = (game) => ({
+  players: humanCount(game), bots: [...game.tanks.values()].filter((t) => t.bot).length, max: MAX_PLAYERS,
   state: game.state, left: Math.max(0, Math.ceil(game.timeLeft)), endIn: Math.ceil(game.endTimer),
   score: game.score.map(Math.floor),
 });
+const status = () => ({ players: humanCount(), max: MAX_PLAYERS, maps: Object.fromEntries([...games].map(([id, g]) => [id, roomStatus(g)])) });
 // faqat matn qabul qilinadi: begona obyekt serverni yiqitmasligi kerak
 const clean = (s, n) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n) : '');
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -94,13 +97,17 @@ function handle(ws, c, m) {
   if (m.t === 'ping') return send(ws, { t: 'pong', ts: Number(m.ts) || 0 });
   if (!c.id) {
     if (m.t !== 'join') return;
-    if (humanCount() >= MAX_PLAYERS) return send(ws, { t: 'full' });
+    const game = games.get(isMap(m.map) ? m.map : 'valley');
+    if (humanCount(game) >= MAX_PLAYERS) return send(ws, { t: 'full' });
+    c.game = game;
     const t = game.addPlayer(clean(m.name, 16) || 'Tankchi', m.cls, false, m.team === 0 || m.team === 1 ? m.team : null);
     c.id = t.id;
     game.balanceBots();
-    send(ws, { t: 'welcome', id: t.id, destroyed: [...game.world.destroyed], roster: game.roster(), spots: game.powerSpots() });
+    send(ws, { t: 'welcome', map: game.mapId, id: t.id, destroyed: [...game.world.destroyed], roster: game.roster(), spots: game.powerSpots() });
     return;
   }
+  const game = c.game;
+  useMap(game.mapId);
   switch (m.t) {
     case 'in': game.pushInput(c.id, m); break;
     case 'ammo': game.setAmmo(c.id, m.a); break;
@@ -134,7 +141,7 @@ wss.on('connection', (ws) => {
   });
   ws.on('close', () => {
     clearTimeout(joinTimer);
-    if (c.id) game.removePlayer(c.id);
+    if (c.id) c.game.removePlayer(c.id);
     clients.delete(ws);
   });
 });
@@ -157,13 +164,16 @@ setInterval(() => {
   last = now;
   while (acc >= TICK) {
     acc -= TICK;
-    game.tick(TICK);
     count++;
-    broadcast(count);
+    for (const game of games.values()) {
+      useMap(game.mapId);
+      game.tick(TICK);
+      broadcast(game, count);
+    }
   }
 }, 8);
 
-function broadcast(n) {
+function broadcast(game, n) {
   const events = game.events;
   game.events = [];
   const snapDue = n % 2 === 0; // 15 Hz
@@ -171,7 +181,7 @@ function broadcast(n) {
   const roster = game.rosterDirty || n % 30 === 0 ? game.roster() : null;
   game.rosterDirty = false;
   for (const [ws, c] of clients) {
-    if (!c.id) continue;
+    if (!c.id || c.game !== game) continue;
     // sekin aloqada holat paketlari tashlab ketiladi, hodisalar esa yo'qolmaydi
     const congested = ws.bufferedAmount > 64 * 1024;
     if (ws.bufferedAmount > 1e6) { ws.terminate(); continue; }
