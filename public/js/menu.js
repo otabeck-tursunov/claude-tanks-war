@@ -31,12 +31,15 @@ const INFO = {
     pros: ['Eng katta zarba', 'Eng baquvvat zirh'], cons: ['Sekin burilish', "Uzoq o'qlash"], diff: 'Oson',
   },
 };
+// bir daqiqada tinmay o't ochilganda yetkaziladigan zarar
+const dpm = (c) => Math.round((c.damage * 60) / c.reload);
 const STATS = [
   ['Zirh', (c) => c.hp / 1700, (c) => `${c.hp}`],
   ['Tezlik', (c) => c.maxSpeed / 17, (c) => `${Math.round(c.maxSpeed * 3.6)} km/s`],
   ['Zarba', (c) => c.damage / 640, (c) => `${c.damage}`],
   ["O'qlash", (c) => 2.2 / c.reload, (c) => `${c.reload.toFixed(1)} s`],
   ['Burilish', (c) => c.turn / 1.75, (c) => `${c.turn.toFixed(2)}`],
+  ['Zarar/daq.', (c) => dpm(c) / 6500, (c) => `${dpm(c)}`],
 ];
 const TOUCH_KEYS = [
   [['Chap barmoq'], 'harakat (joystick)'], [["O'ng barmoq"], 'nishonga olish'], [['Qisqa tegish'], "bitta o't"],
