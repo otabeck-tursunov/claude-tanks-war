@@ -18,6 +18,30 @@ So'ng brauzerda `http://localhost:3000` manzilini oching.
 - **Internet orqali:** [JOYLASHTIRISH.md](JOYLASHTIRISH.md) qo'llanmasiga qarang.
 - **Botlarsiz:** `BOTS=0` muhit o'zgaruvchisi. Odatda har jamoa botlar bilan 4 tankgacha to'ldiriladi.
 
+## Boshqa kompyuterda davom ettirish
+
+1. [Node.js](https://nodejs.org) 20 yoki yangisini o'rnating, `git` bo'lishi kerak.
+2. Loyihani oling va ishga tushiring:
+
+```powershell
+git clone https://github.com/otabeck-tursunov/claude-tanks-war.git
+```
+
+```powershell
+cd claude-tanks-war
+```
+
+```powershell
+npm install
+```
+
+```powershell
+npm test
+```
+
+3. Claude Code bilan davom ettirsangiz, loyiha papkasini oching: `CLAUDE.md` avtomatik o'qiladi (kelishuvlar va tuzilma shu yerda).
+4. Render'dagi jonli xizmat repoga bog'langan; yangi kompyuterda alohida sozlash shart emas. GitHub'ga push qilish uchun `git`/`gh` da hisobingizga kiring.
+
 ## O'yin qoidalari
 
 Ikki jamoa (Qizil va Ko'k), jang 10 daqiqa yoki 1000 ochkogacha.
