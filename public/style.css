@@ -93,11 +93,11 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; margin-right: 4p
 .mInfo { display: flex; justify-content: space-between; font-size: 12px; opacity: .6; margin-top: 4px; }
 
 /* garaj */
-.garList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.garList { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .gar { cursor: pointer; text-align: left; padding: 10px 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 8px; transition: .15s; }
 .gar:hover { background: rgba(255, 255, 255, .1); }
 .gar.on { border-color: var(--gold); background: rgba(255, 203, 82, .14); box-shadow: 0 0 22px rgba(255, 203, 82, .15); }
-.gar b { display: block; font-size: 17px; }
+.gar b { display: block; font-size: 16px; }
 .gar small { display: block; font-size: 10px; opacity: .65; margin-top: 2px; }
 .desc { font-size: 14px; line-height: 1.5; opacity: .85; margin: 4px 0 12px; }
 .stats { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }

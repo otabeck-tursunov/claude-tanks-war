@@ -87,6 +87,7 @@ const LAYOUT = {
   scout: { wheels: 4, wr: 0.43, trackW: 0.55, skirt: false },
   warrior: { wheels: 5, wr: 0.47, trackW: 0.68, skirt: false },
   titan: { wheels: 7, wr: 0.45, trackW: 0.86, skirt: true },
+  destroyer: { wheels: 6, wr: 0.42, trackW: 0.74, skirt: true },
 };
 
 export function buildTank(cls, team, number = 1) {
@@ -264,6 +265,7 @@ export function buildTank(cls, team, number = 1) {
     scout: [[-hw * 0.55, 1.15], [hw * 0.55, 1.15], [hw, 0.25], [hw * 0.82, -1.0], [-hw * 0.82, -1.0], [-hw, 0.25]],
     warrior: [[-hw * 0.5, 1.45], [hw * 0.5, 1.45], [hw, 0.6], [hw * 1.02, -0.5], [hw * 0.7, -1.55], [-hw * 0.7, -1.55], [-hw * 1.02, -0.5], [-hw, 0.6]],
     titan: [[-hw * 0.72, 1.65], [hw * 0.72, 1.65], [hw, 1.1], [hw, -1.35], [hw * 0.84, -1.85], [-hw * 0.84, -1.85], [-hw, -1.35], [-hw, 1.1]],
+    destroyer: [[-hw * 0.55, 1.75], [hw * 0.55, 1.75], [hw, 0.95], [hw, -1.4], [hw * 0.82, -1.95], [-hw * 0.82, -1.95], [-hw, -1.4], [-hw, 0.95]],
   }[cls];
   const rear = Math.min(...shapes.map((p) => p[1])), front = Math.max(...shapes.map((p) => p[1]));
   t.cyl(M.dark, hw * 0.82, hw * 0.86, 0.14, 0, 0.02, 0, 0, 0, 0, 28);
@@ -336,7 +338,7 @@ export function buildTank(cls, team, number = 1) {
   const barrel = new THREE.Group();
   gun.add(barrel);
   const zm = mount + turret.position.z, tip = spec.barrel;
-  const br = { scout: 0.1, warrior: 0.14, titan: 0.19 }[cls];
+  const br = { scout: 0.1, warrior: 0.14, titan: 0.19, destroyer: 0.17 }[cls];
   const fixed = new Builder(0.5);
   fixed.cyl(paint, th * 0.34, th * 0.34, hw * 0.85, 0, 0, zm - 0.1, 0, 0, Math.PI / 2, 18);
   fixed.box(paint, hw * 0.62, th * 0.55, 0.34, 0, 0, zm + 0.12);

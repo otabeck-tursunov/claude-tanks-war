@@ -105,7 +105,7 @@ export class Game {
       const team = this.teamCount(0) < TEAM_SIZE ? 0 : 1;
       const used = new Set([...this.tanks.values()].map((t) => t.name));
       const name = BOT_NAMES.find((n) => !used.has(n)) || `Bot-${this.nextId}`;
-      const t = this.addPlayer(name, CLASS_KEYS[Math.floor(this.rng() * 3)], true);
+      const t = this.addPlayer(name, CLASS_KEYS[Math.floor(this.rng() * CLASS_KEYS.length)], true);
       if (t.team !== team) { t.team = team; this.spawn(t); }
     }
   }

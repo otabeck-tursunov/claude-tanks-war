@@ -134,7 +134,7 @@ export function think(game, t, dt) {
 
   if (t.hp < spec.hp * 0.55 && rng() < dt * 0.5) game.ability(t.id, 'repair');
   if (t.hp < spec.hp * 0.35 && enemy && b.visible && rng() < dt) game.ability(t.id, 'smoke');
-  if (rng() < dt * 0.002) t.nextCls = CLASS_KEYS[Math.floor(rng() * 3)];
+  if (rng() < dt * 0.002) t.nextCls = CLASS_KEYS[Math.floor(rng() * CLASS_KEYS.length)];
 
   // to'siqlardan aylanib o'tish
   if (throttle > 0) {

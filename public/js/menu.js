@@ -22,6 +22,10 @@ const INFO = {
     desc: "Har qanday vaziyatda ishonchli tanlov: zirh, tezlik va zarba muvozanati.",
     pros: ['Muvozanatli', 'Mustahkam zirh'], cons: ['Hech bir jihatdan eng yaxshi emas'], diff: "O'rtacha",
   },
+  destroyer: {
+    desc: "Uzoqdan yakka zarba beruvchi ovchi: past siluet va pishiq old zirh, ammo minorasi sekin.",
+    pros: ['Eng katta zarar', "Uzoq masofadan o'q"], cons: ['Minorasi sekin burilishi', "Yon va orqadan himoyasiz"], diff: 'Qiyin',
+  },
   titan: {
     desc: "Sekin, ammo to'xtatib bo'lmas: bitta zarba bilan yengil tankni yo'q qiladi.",
     pros: ['Eng katta zarba', 'Eng baquvvat zirh'], cons: ['Sekin burilish', "Uzoq o'qlash"], diff: 'Oson',
@@ -30,7 +34,7 @@ const INFO = {
 const STATS = [
   ['Zirh', (c) => c.hp / 1700, (c) => `${c.hp}`],
   ['Tezlik', (c) => c.maxSpeed / 17, (c) => `${Math.round(c.maxSpeed * 3.6)} km/s`],
-  ['Zarba', (c) => c.damage / 430, (c) => `${c.damage}`],
+  ['Zarba', (c) => c.damage / 640, (c) => `${c.damage}`],
   ["O'qlash", (c) => 2.2 / c.reload, (c) => `${c.reload.toFixed(1)} s`],
   ['Burilish', (c) => c.turn / 1.75, (c) => `${c.turn.toFixed(2)}`],
 ];

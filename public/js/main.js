@@ -114,7 +114,7 @@ addEventListener('keydown', (e) => {
     chatInput.classList.remove('hidden');
     chatInput.focus();
   }
-  const digit = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code];
+  const digit = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
   if (digit !== undefined) {
     if (me && !me.alive) chooseNext(CLASS_KEYS[digit]);
     else if (digit < 2) { send({ t: 'ammo', a: ['ap', 'he'][digit] }); sound.play('ui'); }
@@ -359,7 +359,7 @@ function event(ev) {
       const p = vec(ev.p), dir = vec(ev.v);
       const l = Math.hypot(dir.x, dir.y, dir.z);
       effects.addShell(ev.id, p, dir, v?.team ?? 0, ev.a === 'he');
-      effects.muzzle(p, { x: dir.x / l, y: dir.y / l, z: dir.z / l }, v ? { scout: 0.75, warrior: 1, titan: 1.35 }[v.cls] : 1);
+      effects.muzzle(p, { x: dir.x / l, y: dir.y / l, z: dir.z / l }, v ? { scout: 0.75, warrior: 1, titan: 1.35, destroyer: 1.5 }[v.cls] : 1);
       v?.model.kick();
       if (v) v.bobV += (Math.cos(v.tyaw - v.yaw) * -0.9);
       sound.play('shot', ev.by === myId ? null : p);

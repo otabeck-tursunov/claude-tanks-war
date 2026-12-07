@@ -18,7 +18,7 @@ export const TEAMS = [
   { name: "Ko'k", color: '#4aa8ff' },
 ];
 
-export const CLASS_KEYS = ['scout', 'warrior', 'titan'];
+export const CLASS_KEYS = ['scout', 'warrior', 'titan', 'destroyer'];
 
 export const CLASSES = {
   scout: {
@@ -41,6 +41,13 @@ export const CLASSES = {
     reload: 4.8, damage: 430,
     armor: { front: 0.5, side: 0.9, rear: 1.5 },
     w: 4.1, l: 7.0, hullTop: 2.2, top: 3.4, turretW: 2.8, turretY: 2.8, barrel: 4.9,
+  },
+  destroyer: {
+    name: 'Mergan', role: 'Tank ovchisi',
+    hp: 850, maxSpeed: 11, reverse: 6, accel: 6.5, turn: 1.1, turret: 0.75,
+    reload: 6.2, damage: 640,
+    armor: { front: 0.42, side: 1.05, rear: 1.6 },
+    w: 3.7, l: 6.6, hullTop: 1.7, top: 2.4, turretW: 2.6, turretY: 2.05, barrel: 6.0,
   },
 };
 
