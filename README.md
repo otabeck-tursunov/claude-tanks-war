@@ -39,7 +39,8 @@ Ikki jamoa (Qizil va Ko'k), jang 10 daqiqa yoki 1000 ochkogacha.
 
 - **Yo'nalishli zirh:** old tomon kam, orqa tomon ko'p zarar oladi.
 - **Rikoshet:** zirhteshar snaryad qiya tekkanda sakrab ketadi.
-- **Ballistika:** snaryad yoy bo'ylab uchadi; sariq doira stvol hozir qayerga tegishini ko'rsatadi.
+- **Ballistika:** snaryad tez uchadi (zirhteshar 330 m/s, fugas 230 m/s) va yoy bo'ylab tushadi; sariq doira stvol hozir qayerga tegishini ko'rsatadi.
+- **Aniqlik:** o'qlar normal taqsimot bilan sochiladi. Harakat, burilish va minora aylanishi sochilishni oshiradi, to'xtab turganda stvol tinchlanadi. Nishon markazidagi doira sochilish kattaligini ko'rsatadi (yashil: aniq).
 - **Buziladigan muhit:** uylar, devorlar, daraxtlar, yashiklar buziladi; bochkalar portlaydi.
 - **Qobiliyatlar:** nitro, tutun pardasi, ta'mirlash, zarar yetkazib to'ldiriladigan aviazarba.
 - **Bonuslar:** ta'mir, tez o'qlash, qalqon, aviazarba quvvati.

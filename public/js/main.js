@@ -718,6 +718,16 @@ function updateCamera(dt) {
 }
 
 // stvol hozir qayerga tegishini ko'rsatadi
+// o'qlar sochilishi doirasi: ekrandagi burchak kattaligi
+let spreadPx = 8;
+function updateSpread(dt) {
+  const target = Math.max(8, 2 * Math.tan(me.sp || 0.003) * (innerHeight / 2) / Math.tan((camera.fov * Math.PI) / 360));
+  spreadPx = lerp(spreadPx, target, Math.min(1, dt * 14));
+  const el = $('spread');
+  el.style.width = el.style.height = `${spreadPx.toFixed(1)}px`;
+  el.classList.toggle('tight', (me.sp || 1) < 0.0026);
+}
+
 function updateGunMark() {
   const mk = $('gunMark');
   const v = tanks.get(myId);
@@ -727,8 +737,8 @@ function updateGunMark() {
   let p = { x: m.x, y: m.y, z: m.z };
   const vel = { x: m.dir.x * speed, y: m.dir.y * speed, z: m.dir.z * speed };
   const enemies = others().filter((t) => t.team !== me.team);
-  for (let i = 0; i < 75; i++) {
-    const n = stepShell(p, vel, 0.04);
+  for (let i = 0; i < 120; i++) {
+    const n = stepShell(p, vel, 0.025);
     const hit = raycast(p, n, world, enemies);
     if (hit) { p = hit.point; break; }
     p = n;
@@ -768,6 +778,7 @@ function frame() {
       updateCamera(dt);
       camera.updateMatrixWorld();
       updateGunMark();
+      updateSpread(dt);
       updateSpotting(dt);
     }
     for (const [id, when] of predictedGone) if (now - when > 2000) { predictedGone.delete(id); world.destroyed.delete(id); props.restore(id); }
@@ -805,7 +816,7 @@ function frame() {
       $('lockHint').classList.toggle('hidden', paused || !!document.pointerLockElement || !me.alive || lastSnap.state !== 'play');
       const dead = !me.alive && lastSnap.state === 'play';
       $('death').classList.toggle('hidden', !dead);
-      for (const id of ['cross', 'gunMark', 'reloadText']) $(id).style.visibility = me.alive ? '' : 'hidden';
+      for (const id of ['cross', 'gunMark', 'reloadText', 'spread']) $(id).style.visibility = me.alive ? '' : 'hidden';
       if (dead) $('deathTime').textContent = Math.max(0, Math.ceil(me.respawn));
       const over = lastSnap.state === 'end';
       const showBoard = over || keys.has('Tab');

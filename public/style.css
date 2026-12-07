@@ -271,3 +271,6 @@ input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 
   #feed { top: 76px; font-size: 11px; }
 }
 .pnote{opacity:.6;font-size:12px;margin-top:-8px}
+
+#spread { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%); border: 1.5px solid rgba(255, 255, 255, .5); border-radius: 50%; box-shadow: 0 0 3px #000; transition: border-color .25s; }
+#spread.tight { border-color: rgba(125, 255, 142, .85); }

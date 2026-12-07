@@ -52,9 +52,12 @@ export const CLASSES = {
 };
 
 export const AMMO = {
-  ap: { name: 'Zirhteshar', speed: 125, dmg: 1.0, splash: 0, splashDmg: 0, ricochet: true },
-  he: { name: 'Fugas', speed: 90, dmg: 0.6, splash: 7.5, splashDmg: 0.55, ricochet: false },
+  ap: { name: 'Zirhteshar', speed: 330, dmg: 1.0, splash: 0, splashDmg: 0, ricochet: true },
+  he: { name: 'Fugas', speed: 230, dmg: 0.6, splash: 7.5, splashDmg: 0.55, ricochet: false },
 };
+
+// Stvol sochilishi (radian, ~95% o'qlar shu burchak ichiga tushadi): harakat va minora aylanishi uni oshiradi, to'xtab turgan tankda tez kamayadi
+export const SPREAD = { base: 0.0014, move: 0.00022, turret: 0.0012, hull: 0.0016, grow: 12, settle: 2.2 };
 
 export const ABILITY = {
   smoke: { cooldown: 25, duration: 10, radius: 9 },

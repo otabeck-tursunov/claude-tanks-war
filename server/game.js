@@ -1,6 +1,6 @@
 // Server — yagona haqiqat manbai: butun o'yin shu yerda simulyatsiya qilinadi
 import {
-  CLASSES, CLASS_KEYS, AMMO, ABILITY, POWERUPS, TICK, TEAM_SIZE, SCORE_LIMIT, MATCH_TIME,
+  CLASSES, CLASS_KEYS, AMMO, SPREAD, ABILITY, POWERUPS, TICK, TEAM_SIZE, SCORE_LIMIT, MATCH_TIME,
   RESPAWN_TIME, KILL_SCORE, CAP_SCORE_PER_SEC, CHARGE_DAMAGE, clamp, wrapAngle,
 } from '../shared/constants.js';
 import { createWorld, BASES, CAP, PROP_TYPES, heightAt } from '../shared/map.js';
@@ -71,6 +71,7 @@ export class Game {
       id: this.nextId++, name, team, bot,
       cls: CLASS_KEYS.includes(cls) ? cls : 'warrior',
       state: { x: 0, z: 0, yaw: 0, spd: 0, tyaw: 0, gp: 0, boost: 1 },
+      spread: SPREAD.base * 2,
       kills: 0, deaths: 0, damage: 0, streak: 0, charge: 0,
       queue: [], budget: 0, seq: 0, idle: 0, ammo: 'ap',
       brain: bot ? createBrain(this.rng) : null,
@@ -204,11 +205,12 @@ export class Game {
     if (!t.alive || t.reload > 0 || this.state !== 'play') return;
     const ammo = AMMO[t.ammo];
     const m = muzzlePoint(t.state, t.cls, this.world);
-    const spread = 0.0035 + Math.abs(t.state.spd) * 0.00045;
-    const jitter = () => (this.rng() - 0.5) * 2 * spread;
+    // normal taqsimot: ko'p o'q markazga yaqin tushadi, kamdan-kam chetga chiqadi
+    const gauss = () => Math.max(-2, Math.min(2, Math.sqrt(-2 * Math.log(this.rng() || 1e-9)) * Math.cos(Math.PI * 2 * this.rng())));
+    const jitter = () => gauss() * (t.spread / 2);
     const v = {
       x: (m.dir.x + jitter()) * ammo.speed,
-      y: (m.dir.y + jitter() * 0.6) * ammo.speed,
+      y: (m.dir.y + jitter()) * ammo.speed,
       z: (m.dir.z + jitter()) * ammo.speed,
     };
     const spec = CLASSES[t.cls];
@@ -380,6 +382,7 @@ export class Game {
   }
 
   moveTank(t, inp, dt) {
+    const pt = t.state.tyaw, py = t.state.yaw;
     const others = [];
     for (const o of this.tanks.values()) {
       if (o !== t && o.alive) others.push({ x: o.state.x, z: o.state.z, yaw: o.state.yaw, cls: o.cls });
@@ -390,6 +393,10 @@ export class Game {
     }));
     t.aim.ay = inp.ay;
     t.aim.ap = inp.ap;
+    // sochilish: harakat va minora aylanishi aniqlikni buzadi, to'xtagach asta-sekin tiklanadi
+    const rate = Math.abs(wrapAngle(t.state.tyaw - pt)) / dt, hull = Math.abs(wrapAngle(t.state.yaw - py)) / dt;
+    const target = SPREAD.base + Math.abs(t.state.spd) * SPREAD.move + rate * SPREAD.turret + hull * SPREAD.hull;
+    t.spread += (target - t.spread) * Math.min(1, dt * (target > t.spread ? SPREAD.grow : SPREAD.settle));
   }
 
   updateTank(t, dt) {
@@ -559,7 +566,7 @@ export class Game {
       seq: t.seq, s: [s.x, s.z, s.yaw, s.spd, s.tyaw, s.gp, s.boost], cls: t.cls, next: t.nextCls,
       hp: Math.ceil(t.hp), alive: t.alive, reload: r2(t.reload), reloadMax: r2(this.reloadTime(t)),
       ammo: t.ammo, smoke: r2(t.cds.smoke), repair: r2(t.cds.repair), charge: Math.floor(t.charge),
-      respawn: r2(t.respawn), rapid: r2(t.buffs.rapid), shield: r2(t.buffs.shield), protect: r2(t.protect),
+      sp: Math.round(t.spread * 1e5) / 1e5, respawn: r2(t.respawn), rapid: r2(t.buffs.rapid), shield: r2(t.buffs.shield), protect: r2(t.protect),
     };
   }
 

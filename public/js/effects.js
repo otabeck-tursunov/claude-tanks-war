@@ -358,8 +358,9 @@ export class Effects {
       if (!s.hidden) {
         s.mesh.position.set(s.p.x, s.p.y, s.p.z);
         s.mesh.lookAt(s.p.x + s.v.x, s.p.y + s.v.y, s.p.z + s.v.z);
-        for (let k = 0; k < 3; k++) {
-          const b = (k / 3) * dt;
+        const puffs = Math.min(14, Math.max(3, Math.ceil(Math.hypot(s.v.x, s.v.y, s.v.z) * dt / 1.4)));
+        for (let k = 0; k < puffs; k++) {
+          const b = (k / puffs) * dt;
           this.smoke.add({ x: s.p.x - s.v.x * b, y: s.p.y - s.v.y * b, z: s.p.z - s.v.z * b, life: 0.55, s0: 0.22, s1: 0.8, a: 0.26, c0: [0.85, 0.85, 0.85] });
         }
       }
