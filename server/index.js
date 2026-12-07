@@ -45,6 +45,10 @@ async function load(file) {
 const server = http.createServer(async (req, res) => {
   try {
     let url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (url === '/api/status') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify(status()));
+    }
     if (url === '/healthz') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       return res.end(JSON.stringify({ ok: true, players: humanCount() }));
@@ -77,6 +81,11 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
 const clients = new Map(); // ws -> {id, tokens, chatAt, alive}
 
 const humanCount = () => [...clients.values()].filter((c) => c.id).length;
+const status = () => ({
+  players: humanCount(), bots: [...game.tanks.values()].filter((t) => t.bot).length, max: MAX_PLAYERS,
+  state: game.state, left: Math.max(0, Math.ceil(game.timeLeft)), endIn: Math.ceil(game.endTimer),
+  score: game.score.map(Math.floor),
+});
 // faqat matn qabul qilinadi: begona obyekt serverni yiqitmasligi kerak
 const clean = (s, n) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n) : '');
 const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -86,7 +95,7 @@ function handle(ws, c, m) {
   if (!c.id) {
     if (m.t !== 'join') return;
     if (humanCount() >= MAX_PLAYERS) return send(ws, { t: 'full' });
-    const t = game.addPlayer(clean(m.name, 16) || 'Tankchi', m.cls, false);
+    const t = game.addPlayer(clean(m.name, 16) || 'Tankchi', m.cls, false, m.team === 0 || m.team === 1 ? m.team : null);
     c.id = t.id;
     game.balanceBots();
     send(ws, { t: 'welcome', id: t.id, destroyed: [...game.world.destroyed], roster: game.roster(), spots: game.powerSpots() });

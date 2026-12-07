@@ -60,11 +60,12 @@ export class Game {
     return n;
   }
 
-  addPlayer(name, cls, bot = false) {
+  addPlayer(name, cls, bot = false, pref = null) {
     if (!bot && this.teamCount(0, true) + this.teamCount(1, true) === 0) this.resetMatch();
     const h0 = this.teamCount(0, true), h1 = this.teamCount(1, true);
     let team;
     if (bot) team = this.teamCount(0) <= this.teamCount(1) ? 0 : 1;
+    else if ((pref === 0 || pref === 1) && (pref === 0 ? h0 <= h1 : h1 <= h0)) team = pref;
     else team = h0 < h1 ? 0 : h1 < h0 ? 1 : this.rng() < 0.5 ? 0 : 1;
     const t = {
       id: this.nextId++, name, team, bot,

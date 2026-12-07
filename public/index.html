@@ -14,33 +14,65 @@
   <div id="vignette"></div>
   <div id="hurt"></div>
 
-  <div id="loading"><div class="spinner"></div><span id="loadText">Vodiy qurilmoqda…</span></div>
+  <div id="loading">
+    <div class="logo">TANKLAR <em>JANGI</em></div>
+    <div class="lbar"><u></u></div>
+    <span id="loadText">Vodiy qurilmoqda…</span>
+    <p id="tip"></p>
+  </div>
+  <script>
+    document.getElementById('tip').textContent = [
+      "Zirhning old tomoni kuchli, orqasi zaif: dushmanga yonboshingizni bermang.",
+      "Zirhteshar snaryad qiya tekkanda rikoshet bo'lishi mumkin: fugasdan foydalaning.",
+      "Markaziy minorani ushlab turish jamoaga har soniyada ochko beradi.",
+      "Tutun pardasi ortida ta'mirlansangiz, dushman sizni ko'rmaydi.",
+      "Qizil bochkalar portlaydi: dushman yonida otib yuboring.",
+    ][Math.floor(Math.random() * 5)];
+  </script>
 
-  <div id="menu" class="screen hidden">
-    <header>
-      <h1>TANKLAR <em>JANGI</em></h1>
-      <p>Eski Vodiy · jamoaviy onlayn jang</p>
+  <div id="menu" class="hidden">
+    <div class="shade"></div>
+    <header id="mTop">
+      <div class="brand"><h1>TANKLAR <em>JANGI</em></h1><p>Eski Vodiy · jamoaviy onlayn jang</p></div>
+      <nav id="tabs">
+        <button type="button" data-tab="play" class="on">Jang</button>
+        <button type="button" data-tab="garage">Garaj</button>
+        <button type="button" data-tab="settings">Sozlamalar</button>
+        <button type="button" data-tab="controls">Boshqaruv</button>
+      </nav>
+      <div id="srv" class="pill wait"><i></i><span>Server tekshirilmoqda…</span></div>
     </header>
-    <form id="joinForm" class="panel">
-      <label for="name">Chaqiruv ismingiz</label>
-      <input id="name" maxlength="16" placeholder="Tankchi" autocomplete="off">
-      <div class="classes" id="classCards"></div>
-      <div class="row">
-        <label for="quality">Grafika sifati</label>
-        <select id="quality">
-          <option value="low">Past</option>
-          <option value="medium">O'rta</option>
-          <option value="high" selected>Yuqori</option>
-        </select>
-      </div>
-      <button type="submit" class="big">JANGGA KIRISH</button>
-      <div id="menuError"></div>
-    </form>
-    <div class="help panel">
-      <span><b>W A S D</b> harakat</span><span><b>Sichqoncha</b> nishon</span><span><b>Chap tugma</b> o't ochish</span>
-      <span><b>O'ng tugma</b> mo'ljal (zoom)</span><span><b>Shift</b> nitro</span><span><b>Space</b> tormoz</span>
-      <span><b>1 / 2</b> snaryad turi</span><span><b>E</b> tutun pardasi</span><span><b>R</b> ta'mirlash</span>
-      <span><b>F</b> aviazarba</span><span><b>Tab</b> jadval</span><span><b>Enter</b> chat</span>
+    <main id="mMain">
+      <section class="page panel brackets on" data-page="play">
+        <form id="joinForm">
+          <label for="name">Chaqiruv ismingiz</label>
+          <input id="name" maxlength="16" placeholder="Tankchi" autocomplete="off">
+          <label>Jamoa</label>
+          <div id="teamBox"></div>
+          <label>Tanki</label>
+          <div id="pick" class="pick"></div>
+          <button type="submit" class="play" id="playBtn"><span>JANGGA KIRISH</span></button>
+          <div id="menuError"></div>
+        </form>
+        <div id="match" class="match"></div>
+      </section>
+      <section class="page wide panel brackets" data-page="garage">
+        <div id="garList" class="garList"></div>
+        <div id="garInfo"></div>
+      </section>
+      <section class="page panel brackets" data-page="settings"><h2>Sozlamalar</h2><div id="settingsBox"></div></section>
+      <section class="page wide panel brackets" data-page="controls"><h2>Boshqaruv</h2><div id="keysBox" class="keys"></div></section>
+    </main>
+    <footer id="mFoot"><span><kbd>←</kbd><kbd>→</kbd> tankni almashtirish</span><span><kbd>Enter</kbd> jangga kirish</span><span>Tankni sichqoncha bilan aylantirish mumkin</span></footer>
+  </div>
+
+  <div id="pause" class="hidden">
+    <div class="box panel brackets">
+      <h2>Pauza</h2>
+      <small class="pnote">Onlayn jang to'xtamaydi: tankingiz himoyasiz qoladi.</small>
+      <button type="button" class="play" id="resume"><span>DAVOM ETISH</span></button>
+      <div id="pauseSettings"></div>
+      <button type="button" class="ghost danger" id="leave">Jangdan chiqish</button>
     </div>
   </div>
 

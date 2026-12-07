@@ -13,12 +13,10 @@ import { Effects } from './effects.js';
 import { Sound } from './audio.js';
 import { Hud } from './hud.js';
 import { createRenderer } from './renderer.js';
+import { settings, setSetting, onSetting } from './settings.js';
+import { createMenu, buildSettingsPanel } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
-const store = {
-  get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* saqlash imkoni yo'q */ } },
-};
 const nextFrame = () => new Promise((r) => setTimeout(r, 30));
 
 await nextFrame();
@@ -40,9 +38,7 @@ const hud = new Hud(world);
 let powerups = null;
 let spots = [];
 
-let quality = store.get('quality', 'high');
 function applyQuality(name) {
-  quality = name;
   const q = gfx.setQuality(name);
   setShadowQuality(sun, q.shadows, q.extent);
   grass.state.density = q.grass;
@@ -91,7 +87,7 @@ addEventListener('mouseup', (e) => {
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousemove', (e) => {
   if (!inGame() || (document.pointerLockElement !== canvas && !(e.buttons && e.target === canvas))) return;
-  const sens = 0.0023 * (1 - zoomK * 0.7);
+  const sens = 0.0023 * settings.sens * (1 - zoomK * 0.7);
   camYaw = wrapAngle(camYaw - e.movementX * sens);
   camPitch = clamp(camPitch - e.movementY * sens, -0.75, 0.45);
 });
@@ -99,7 +95,7 @@ addEventListener('wheel', (e) => { if (inGame()) camDist = clamp(camDist + Math.
 addEventListener('blur', () => { keys.clear(); mouse.fire = mouse.zoom = false; });
 
 addEventListener('keydown', (e) => {
-  if (!inGame()) return;
+  if (!inGame() || paused) return;
   if (document.activeElement === chatInput) {
     if (e.key === 'Enter') {
       if (chatInput.value.trim()) send({ t: 'chat', text: chatInput.value });
@@ -145,79 +141,64 @@ function callStrike() {
 }
 
 // ---------------- menyu ----------------
-let chosen = store.get('cls', 'warrior');
-if (!CLASSES[chosen]) chosen = 'warrior';
-const stat = (label, v) => {
-  const d = document.createElement('div');
-  d.className = 'stat';
-  d.innerHTML = `<span>${label}</span><i><u style="width:${Math.round(v * 100)}%"></u></i>`;
-  return d;
-};
-function card(key, full) {
-  const c = CLASSES[key];
+function card(key) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'card';
   b.dataset.cls = key;
   const name = document.createElement('b');
-  name.textContent = c.name;
+  name.textContent = CLASSES[key].name;
   b.append(name);
-  if (full) {
-    const role = document.createElement('small');
-    role.textContent = c.role;
-    b.append(role, stat('Zirh', c.hp / 1700), stat('Tezlik', c.maxSpeed / 17), stat('Zarba', c.damage / 430), stat("O'qlash", 2.2 / c.reload));
-  }
   return b;
 }
 for (const key of CLASS_KEYS) {
-  const b = card(key, true);
-  b.onclick = () => selectClass(key);
-  $('classCards').append(b);
-  const d = card(key, false);
+  const d = card(key);
   d.onclick = () => chooseNext(key);
   $('deathClasses').append(d);
 }
 const mark = (container, key) => { for (const b of $(container).children) b.classList.toggle('on', b.dataset.cls === key); };
 function chooseNext(key) {
   send({ t: 'class', cls: key });
-  store.set('cls', key);
+  setSetting('cls', key);
   mark('deathClasses', key);
   sound.play('ui');
 }
 
-// menyu foni uchun namoyish tanki
-let showcase = null;
-const showPos = { x: -128, z: 5 };
-function selectClass(key) {
-  chosen = key;
-  store.set('cls', key);
-  mark('classCards', key);
-  if (showcase) { scene.remove(showcase.root); showcase.dispose(); }
-  showcase = buildTank(key, 0, 7);
-  showcase.root.position.set(showPos.x, heightAt(showPos.x, showPos.z), showPos.z);
-  showcase.root.rotation.y = -0.75;
-  showcase.turret.rotation.y = -0.35;
-  scene.add(showcase.root);
-}
+const menu = createMenu({
+  scene, camera, effects, sound, onFov: updatePointScale,
+  onPlay: ({ name, cls, team }) => {
+    menu.setError('');
+    menu.setBusy(true);
+    sound.start();
+    connect(name, cls, team);
+    lock();
+  },
+});
 
-$('name').value = store.get('name', '');
-$('quality').value = quality;
-$('quality').onchange = (e) => { store.set('quality', e.target.value); applyQuality(e.target.value); };
-$('joinForm').onsubmit = (e) => {
-  e.preventDefault();
-  const name = $('name').value.trim() || 'Tankchi';
-  store.set('name', name);
-  sound.start();
-  $('menuError').textContent = '';
-  $('joinForm').querySelector('.big').disabled = true;
-  connect(name);
-  lock();
-};
+// ---------------- pauza ----------------
+let paused = false;
+function setPaused(on) {
+  if (paused === on) return;
+  paused = on;
+  $('pause').classList.toggle('hidden', !on);
+  if (on) {
+    keys.clear();
+    mouse.fire = mouse.zoom = false;
+    buildSettingsPanel($('pauseSettings'));
+  }
+}
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) setPaused(false);
+  else if (inGame() && me) setPaused(true);
+});
+$('resume').onclick = () => { setPaused(false); lock(); sound.play('ui'); };
+$('leave').onclick = () => location.reload();
 
 // ---------------- tarmoq ----------------
-function connect(name) {
+let joinError = '';
+function connect(name, cls, team) {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => send({ t: 'join', name, cls: chosen });
+  ws.onopen = () => send({ t: 'join', name, cls, team });
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'welcome') welcome(m);
@@ -225,13 +206,14 @@ function connect(name) {
     else if (m.t === 'ev') m.list.forEach(event);
     else if (m.t === 'roster') setRoster(m.list);
     else if (m.t === 'pong') ping = Math.round(performance.now() - m.ts);
-    else if (m.t === 'full') { $('menuError').textContent = "Server to'la. Birozdan so'ng urinib ko'ring."; }
+    else if (m.t === 'full') joinError = "Server to'la. Birozdan so'ng urinib ko'ring.";
   };
   ws.onclose = () => {
     if (myId) { alert('Server bilan aloqa uzildi'); location.reload(); }
     else {
-      $('menuError').textContent ||= "Serverga ulanib bo'lmadi";
-      $('joinForm').querySelector('.big').disabled = false;
+      menu.setError(joinError || "Serverga ulanib bo'lmadi");
+      menu.setBusy(false);
+      joinError = '';
     }
   };
 }
@@ -243,10 +225,9 @@ function welcome(m) {
   powerups = buildPowerups(scene, spots);
   setRoster(m.roster);
   for (const id of m.destroyed) { world.destroyed.add(id); props.destroy(id, 1, 0, true); }
-  if (showcase) { scene.remove(showcase.root); showcase.dispose(); showcase = null; }
-  $('menu').classList.add('hidden');
+  menu.hide();
   hud.show();
-  mark('deathClasses', chosen);
+  mark('deathClasses', settings.cls);
 }
 
 function setRoster(list) {
@@ -727,7 +708,7 @@ function updateCamera(dt) {
     ap: clamp(ballisticPitch(Math.max(2, flat - spec.barrel), aimPoint.y - pivotY, AMMO[me.ammo].speed), PITCH_MIN, PITCH_MAX),
   };
 
-  if (effects.shake > 0.01) {
+  if (settings.shake && effects.shake > 0.01) {
     const s = effects.shake * effects.shake * 0.35 * (1 - zoomK * 0.6);
     camera.position.x += (Math.random() - 0.5) * s;
     camera.position.y += (Math.random() - 0.5) * s;
@@ -770,7 +751,7 @@ function shellVisual(s, dt) {
 }
 
 // ---------------- asosiy sikl ----------------
-let last = performance.now(), menuT = 0, uiT = 0;
+let last = performance.now(), uiT = 0;
 function frame() {
   const now = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -791,16 +772,8 @@ function frame() {
     }
     for (const [id, when] of predictedGone) if (now - when > 2000) { predictedGone.delete(id); world.destroyed.delete(id); props.restore(id); }
   } else {
-    // menyu: namoyish tanki atrofida sekin aylanish
-    menuT += dt;
     acc = 0;
-    const a = -1.75 + Math.sin(menuT * 0.12) * 0.45;
-    const y = heightAt(showPos.x, showPos.z);
-    camera.position.set(showPos.x + Math.sin(a) * 13.5, y + 4.8, showPos.z + Math.cos(a) * 13.5);
-    const side = innerWidth > 900 ? 4.6 : 0;
-    camera.lookAt(showPos.x - Math.cos(a) * side, y + 1.8, showPos.z + Math.sin(a) * side);
-    showcase?.update(dt);
-    if (showcase) showcase.turret.rotation.y = -0.35 + Math.sin(menuT * 0.4) * 0.5;
+    menu.update(dt, time);
   }
 
   const v = tanks.get(myId);
@@ -814,7 +787,7 @@ function frame() {
   powerups?.update(time);
   grass.update(camera.position);
   sky.position.copy(camera.position);
-  followSun(sun, v ? v.model.root.position : inGame() ? camera.position : showPos);
+  followSun(sun, v ? v.model.root.position : inGame() ? camera.position : menu.pos);
 
   if (inGame() && me) {
     hud.update(dt, camera, camYaw, v || pred);
@@ -829,7 +802,7 @@ function frame() {
       const pw = spots.map(([x, z], i) => ({ x, z, type: lastSnap.pw[i] }));
       hud.drawMap(v, list, pw, lastSnap.cap[1], effects.strikes);
       $('net').textContent = `${Math.round(fps)} FPS · ${ping} ms · M tovush`;
-      $('lockHint').classList.toggle('hidden', !!document.pointerLockElement || !me.alive || lastSnap.state !== 'play');
+      $('lockHint').classList.toggle('hidden', paused || !!document.pointerLockElement || !me.alive || lastSnap.state !== 'play');
       const dead = !me.alive && lastSnap.state === 'play';
       $('death').classList.toggle('hidden', !dead);
       for (const id of ['cross', 'gunMark', 'reloadText']) $(id).style.visibility = me.alive ? '' : 'hidden';
@@ -848,11 +821,17 @@ function frame() {
   gfx.render(time, hud.hurtT);
 }
 
-selectClass(chosen);
-applyQuality(quality);
-camera.position.set(-5, 10, 40);
-$('loading').remove();
-$('menu').classList.remove('hidden');
+applyQuality(settings.quality);
+sound.setVolume(settings.volume);
+$('net').classList.toggle('hidden', !settings.fps);
+onSetting((key, value) => {
+  if (key === 'quality') applyQuality(value);
+  else if (key === 'volume') sound.setVolume(value);
+  else if (key === 'fps') $('net').classList.toggle('hidden', !value);
+});
+menu.show();
+$('loading').classList.add('out');
+setTimeout(() => $('loading').remove(), 600);
 gfx.renderer.setAnimationLoop(frame);
 
 // tekshiruv uchun

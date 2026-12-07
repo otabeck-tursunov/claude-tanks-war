@@ -3,6 +3,7 @@ export class Sound {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.volume = 0.8;
     this.listener = { x: 0, z: 0, yaw: 0 };
   }
 
@@ -10,7 +11,7 @@ export class Sound {
     if (this.ctx) return void this.ctx.resume();
     const ctx = (this.ctx = new AudioContext());
     this.master = ctx.createGain();
-    this.master.gain.value = 0.6;
+    this.master.gain.value = this.muted ? 0 : 0.6 * this.volume;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -42,11 +43,42 @@ export class Sound {
     this.clatter.gain.value = 0;
     n.connect(nf).connect(this.clatter).connect(this.master);
     n.start();
+
+    // fon shamoli (menyu va jang uchun)
+    const wind = ctx.createBufferSource();
+    wind.buffer = this.noise;
+    wind.loop = true;
+    const wf = ctx.createBiquadFilter();
+    wf.type = 'bandpass';
+    wf.frequency.value = 380;
+    wf.Q.value = 0.4;
+    this.windGain = ctx.createGain();
+    this.windGain.gain.value = 0;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.09;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.012;
+    lfo.connect(lfoGain).connect(this.windGain.gain);
+    lfo.start();
+    wind.connect(wf).connect(this.windGain).connect(this.master);
+    wind.start();
+    this.windLevel = this.windLevel ?? 0;
+    this.windGain.gain.value = this.windLevel;
+  }
+
+  ambient(level) {
+    this.windLevel = level;
+    if (this.ctx) this.windGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.6);
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.6 * v, this.ctx.currentTime, 0.05);
   }
 
   toggle() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.6;
+    if (this.master) this.master.gain.value = this.muted ? 0 : 0.6 * this.volume;
     return this.muted;
   }
 
@@ -158,6 +190,17 @@ export class Sound {
         break;
       case 'cap':
         [392, 523, 659].forEach((f, i) => this.tone(o, { dur: 0.35, from: f, type: 'sawtooth', vol: 0.1, delay: i * 0.12 }));
+        break;
+      case 'hover':
+        this.tone(o, { dur: 0.05, from: 1500, to: 1800, vol: 0.05 });
+        break;
+      case 'clank':
+        this.burst(o, { dur: 0.22, freq: 2600, end: 400, type: 'bandpass', vol: 0.5 });
+        for (const f of [180, 340]) this.tone(o, { dur: 0.3, from: f, to: f * 0.8, type: 'triangle', vol: 0.3 });
+        break;
+      case 'deploy':
+        this.tone(o, { dur: 0.7, from: 60, to: 140, type: 'sawtooth', vol: 0.35 });
+        this.burst(o, { dur: 0.5, freq: 900, end: 120, vol: 0.4 });
         break;
       case 'ui':
         this.tone(o, { dur: 0.08, from: 700, to: 900, vol: 0.15 });
